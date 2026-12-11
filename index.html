@@ -20,8 +20,9 @@
           <span id="headerSpotName" class="spot-title">Ocean Ave Surf</span>
           <span>▾</span>
         </button>
-        <div style="display:flex;gap:6px;align-items:center;">
+        <div style="display:flex;gap:5px;align-items:center;">
           <button id="gpsNearestBtn" class="gps-btn" type="button" title="Snap to closest beach/jetty/pier using phone GPS">🎯 GPS</button>
+          <button id="headerCatchBtn" class="gps-btn" type="button" title="Log a catch" style="background:#dcfce7;color:#166534;border-color:#bbf7d0;">＋ Catch</button>
           <button id="simModalBtn" class="sim-btn" type="button">⚡ Lab</button>
         </div>
       </div>
@@ -43,9 +44,9 @@
           <span class="nav-icon">🧭</span>
           <span>Spots (12)</span>
         </button>
-        <button class="nav-item nav-catch-fab" id="openCatchModalBtn" type="button">
-          <span class="nav-icon">＋</span>
-          <span>Log Catch</span>
+        <button class="nav-item nav-catch-fab" data-tab="scanner" type="button">
+          <span class="nav-icon">📷</span>
+          <span>Scan Spot</span>
         </button>
         <button class="nav-item" data-tab="journal" type="button">
           <span class="nav-icon">📓</span>
@@ -67,6 +68,7 @@
   <script src="./data.js"></script>
   <script src="./engine.js"></script>
   <script src="./rig_svg.js"></script>
+  <script src="./scanner.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

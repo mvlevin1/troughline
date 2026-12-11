@@ -9,6 +9,7 @@
   const DATA = window.TROUGHLINES_DATA;
   const ENG = window.TROUGHLINES_ENGINE;
   const SVG = window.TROUGHLINES_SVG;
+  const SCAN = window.TROUGHLINES_SCANNER;
 
   const STORAGE_KEYS = {
     spotId: "tl_spot_id",
@@ -47,7 +48,13 @@
     datasetsBySpot: new Map(),
     loadingLive: false,
     lastSyncAt: null,
-    simPreset: "LIVE" // LIVE | PRIME_POMPANO | BLOWOUT_NE | SANDBAR_BUG_TEST
+    simPreset: "LIVE", // LIVE | PRIME_POMPANO | BLOWOUT_NE | SANDBAR_BUG_TEST
+    cameraStream: null,
+    cameraActive: false,
+    scanningBurst: false,
+    scanOverlayMode: "HUD", // HUD | HEATMAP | RAW
+    lastScanSourceCanvas: null,
+    lastScanResult: null
   };
 
   // Real-time auto-refresh cadences:
@@ -1464,6 +1471,329 @@
     };
   }
 
+  // ==========================================================================
+  // TAB 5: OPTICAL SURF & STRUCTURE SPOT SCANNER (LIVE CAMERA + PHOTO + DEMO)
+  // ==========================================================================
+  function stopCameraStream() {
+    if (state.cameraStream) {
+      state.cameraStream.getTracks().forEach((t) => t.stop());
+      state.cameraStream = null;
+    }
+    state.cameraActive = false;
+    state.scanningBurst = false;
+  }
+
+  async function startCameraStream() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showGpsToast("⚠️ Live stream unsupported here — use 'Snap / Pick Photo' below!");
+      return;
+    }
+    try {
+      stopCameraStream();
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 960 } }
+        });
+      } catch (_) {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+      }
+      state.cameraStream = stream;
+      state.cameraActive = true;
+      renderAll();
+      const vid = document.getElementById("scanVideo");
+      if (vid) {
+        vid.srcObject = stream;
+        await vid.play().catch(() => {});
+      }
+    } catch (_) {
+      showGpsToast("⚠️ Camera permission blocked — use '📸 Snap / Pick Photo' instead!");
+    }
+  }
+
+  async function runBurstWaveScan() {
+    const vid = document.getElementById("scanVideo");
+    if (!vid || !state.cameraActive || state.scanningBurst) return;
+    if (!vid.videoWidth || !vid.videoHeight) {
+      showGpsToast("⏳ Waiting for camera focus… try again in 1s");
+      return;
+    }
+
+    state.scanningBurst = true;
+    const progEl = document.getElementById("scanProgressPill");
+    if (progEl) progEl.hidden = false;
+
+    const small = document.createElement("canvas");
+    small.width = SCAN.GRID_W;
+    small.height = SCAN.GRID_H;
+    const sCtx = small.getContext("2d", { willReadFrequently: true });
+
+    const hiRes = document.createElement("canvas");
+    hiRes.width = 480;
+    hiRes.height = 360;
+    const hCtx = hiRes.getContext("2d");
+
+    const frames = [];
+    const totalFrames = 14; // 14 frames * 250ms = 3.5-second wave-set persistence scan!
+    for (let i = 0; i < totalFrames; i++) {
+      if (!state.cameraActive) break;
+      if (progEl) {
+        progEl.textContent = `🌊 Reading wave sets… ${Math.round(((i + 1) / totalFrames) * 100)}%`;
+      }
+      sCtx.drawImage(vid, 0, 0, SCAN.GRID_W, SCAN.GRID_H);
+      frames.push(new Uint8ClampedArray(sCtx.getImageData(0, 0, SCAN.GRID_W, SCAN.GRID_H).data));
+      if (i === Math.floor(totalFrames / 2)) {
+        hCtx.drawImage(vid, 0, 0, 480, 360);
+      }
+      if (i < totalFrames - 1) {
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+
+    // Stop camera stream after burst so iPhone battery stays cool on the beach
+    stopCameraStream();
+
+    if (frames.length > 0) {
+      state.lastScanSourceCanvas = hiRes;
+      state.lastScanResult = SCAN.analyzeFrameStack(frames, {
+        spot: getActiveSpot(),
+        species: getActiveSpecies()
+      });
+      state.scanOverlayMode = "HUD";
+    }
+    renderAll();
+  }
+
+  function analyzeUploadedPhoto(file) {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      stopCameraStream();
+      const hiRes = document.createElement("canvas");
+      hiRes.width = 480;
+      hiRes.height = 360;
+      hiRes.getContext("2d").drawImage(img, 0, 0, 480, 360);
+
+      const small = document.createElement("canvas");
+      small.width = SCAN.GRID_W;
+      small.height = SCAN.GRID_H;
+      const sCtx = small.getContext("2d");
+      sCtx.drawImage(img, 0, 0, SCAN.GRID_W, SCAN.GRID_H);
+      const rgba = sCtx.getImageData(0, 0, SCAN.GRID_W, SCAN.GRID_H).data;
+
+      URL.revokeObjectURL(url);
+      state.lastScanSourceCanvas = hiRes;
+      state.lastScanResult = SCAN.analyzeFrameStack([rgba], {
+        spot: getActiveSpot(),
+        species: getActiveSpecies()
+      });
+      state.scanOverlayMode = "HUD";
+      renderAll();
+    };
+    img.src = url;
+  }
+
+  function runDemoScan(presetId) {
+    stopCameraStream();
+    const { previewCanvas, frames } = SCAN.generateDemoScene(presetId);
+    state.lastScanSourceCanvas = previewCanvas;
+    state.lastScanResult = SCAN.analyzeFrameStack(frames, {
+      spot: getActiveSpot(),
+      species: getActiveSpecies()
+    });
+    state.scanOverlayMode = "HUD";
+    renderAll();
+  }
+
+  function renderScannerTab(container) {
+    const spot = getActiveSpot();
+    const species = getActiveSpecies();
+    const res = state.lastScanResult;
+
+    container.innerHTML = `
+      <section class="card" style="padding:13px;">
+        <div class="section-title" style="margin-bottom:8px;">
+          <span>📷 Water &amp; Structure Spot Scanner</span>
+          <span>Target: ${escapeHtml(species.shortName)}</span>
+        </div>
+
+        <div class="scanner-stage">
+          ${state.cameraActive ? `
+            <video id="scanVideo" class="scanner-video" playsinline webkit-playsinline muted autoplay></video>
+            <div class="scanner-guide-overlay">
+              <div class="horizon-guide-line">Align ocean/lagoon horizon near this line</div>
+              <div id="scanProgressPill" class="scan-progress-pill" hidden>🌊 Reading wave sets…</div>
+              <div style="font-size:11px;color:#e2e8f0;text-align:center;background:rgba(9,25,41,0.68);padding:4px 8px;border-radius:8px;">
+                Hold steady for 3.5s so TroughLine maps breaking sandbars vs. calm troughs
+              </div>
+            </div>
+          ` : `
+            <canvas id="scanResultCanvas" width="480" height="360" class="scanner-canvas"></canvas>
+            ${!res ? `
+              <div class="scanner-guide-overlay" style="justify-content:center;align-items:center;text-align:center;background:rgba(9,25,41,0.72);">
+                <div style="max-width:290px;color:#e2e8f0;">
+                  <div style="font-size:28px;margin-bottom:6px;">🌊 🎯 🪨</div>
+                  <strong style="font-size:15px;color:#fff;">Point at the Surf, Inlet, or Lagoon</strong>
+                  <p style="font-size:12px;color:#cbd5e1;margin:6px 0 0;">
+                    Detects breaking sandbars, calm inside troughs, rip-cut funnels, dirty catfish silt, sargassum weed, and stationary coquina rock snags.
+                  </p>
+                </div>
+              </div>
+            ` : ""}
+          `}
+        </div>
+
+        ${!state.cameraActive && res ? `
+          <div class="subtab-bar" style="margin:10px 0 4px;">
+            <button type="button" class="subtab-btn ${state.scanOverlayMode === "HUD" ? "active" : ""}" data-scanmode="HUD">🎯 Target HUD</button>
+            <button type="button" class="subtab-btn ${state.scanOverlayMode === "HEATMAP" ? "active" : ""}" data-scanmode="HEATMAP">🔥 Wave Heatmap</button>
+            <button type="button" class="subtab-btn ${state.scanOverlayMode === "RAW" ? "active" : ""}" data-scanmode="RAW">📷 Raw Photo</button>
+          </div>
+        ` : ""}
+
+        <div class="scan-btn-grid">
+          ${state.cameraActive ? `
+            <button type="button" class="btn btn-accent" id="runBurstBtn" style="padding:12px;font-size:13.5px;">
+              🌊 Scan 3.5s Wave Set
+            </button>
+            <button type="button" class="btn btn-outline" id="stopCamBtn">Cancel Camera</button>
+          ` : `
+            <button type="button" class="btn btn-primary" id="startCamBtn" style="padding:11px;">
+              🎥 Live Camera Scan
+            </button>
+            <label class="btn btn-outline" style="text-align:center;padding:11px;display:inline-block;">
+              📸 Snap / Pick Photo
+              <input type="file" id="scanPhotoInput" accept="image/*" style="display:none;" />
+            </label>
+          `}
+        </div>
+
+        <div style="margin-top:11px;border-top:1px solid #eef2f6;padding-top:9px;">
+          <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px;">
+            INDOORS RIGHT NOW? TEST WITH 3 PROCEDURAL MELBOURNE BEACH SCENES:
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="filter-pill" data-demoscan="prime_rip_trough">✅ A+ Rip Cut &amp; Trough</button>
+            <button type="button" class="filter-pill" data-demoscan="coquina_weed_pocket">🪨 Coquina Rock + Weed</button>
+            <button type="button" class="filter-pill" data-demoscan="silty_blowout">⛔ Silty Blowout</button>
+          </div>
+        </div>
+      </section>
+
+      ${res ? `
+        <section class="hero-card" style="padding:16px;">
+          <div class="hero-top">
+            <div>
+              <div style="font-size:11px;color:#93c5fd;font-weight:800;">
+                OPTICAL SPOT VERDICT ${res.framesUsed > 1 ? `(${res.framesUsed}-FRAME WAVE STACK)` : "(SINGLE PHOTO)"}
+              </div>
+              <div class="score-big">${res.validWaterScene ? res.score : "—"}</div>
+              <span class="score-pill tone-${res.verdictTone}">${escapeHtml(res.verdict)}</span>
+            </div>
+            <div class="hero-kpis" style="max-width:54%;">
+              <span>STRUCTURE READOUT</span>
+              <strong>${escapeHtml(res.headline)}</strong>
+            </div>
+          </div>
+          <p style="font-size:13px;color:#e2e8f0;margin:12px 0 0;line-height:1.45;">
+            ${escapeHtml(res.coaching)}
+          </p>
+          ${res.validWaterScene ? `
+            <div style="margin-top:10px;background:rgba(56,189,248,0.14);border:1px solid rgba(125,211,252,0.35);border-radius:10px;padding:9px 11px;font-size:12.5px;color:#e0f2fe;">
+              <strong>🪝 Matched Setup for This Water:</strong> ${escapeHtml(res.rigAdvice)}
+            </div>
+            <div style="display:flex;gap:8px;margin-top:11px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-accent" id="saveScanToJournalBtn">📓 Save Scan to Beach Notes</button>
+              <button type="button" class="btn btn-outline" id="scanJumpTackleBtn" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.25);">Open Tackle Diagrams →</button>
+            </div>
+          ` : ""}
+        </section>
+
+        ${res.metrics && res.metrics.length > 0 ? `
+          <section class="telemetry-grid">
+            ${res.metrics.map((m) => `
+              <div class="tile">
+                <div class="tile-label">${escapeHtml(m.label)}</div>
+                <div class="tile-val">${escapeHtml(m.val)}</div>
+                <div class="tile-sub">${escapeHtml(m.sub)}</div>
+              </div>
+            `).join("")}
+          </section>
+        ` : ""}
+      ` : ""}
+    `;
+
+    // Repaint frozen canvas if available
+    if (!state.cameraActive && state.lastScanSourceCanvas) {
+      const c = document.getElementById("scanResultCanvas");
+      if (c) {
+        SCAN.renderAnnotatedCanvas(c, state.lastScanSourceCanvas, state.lastScanResult, state.scanOverlayMode);
+      }
+    } else if (state.cameraActive && state.cameraStream) {
+      const vid = document.getElementById("scanVideo");
+      if (vid && vid.srcObject !== state.cameraStream) {
+        vid.srcObject = state.cameraStream;
+        vid.play().catch(() => {});
+      }
+    }
+
+    const startBtn = document.getElementById("startCamBtn");
+    if (startBtn) startBtn.onclick = startCameraStream;
+
+    const stopBtn = document.getElementById("stopCamBtn");
+    if (stopBtn) stopBtn.onclick = () => { stopCameraStream(); renderAll(); };
+
+    const burstBtn = document.getElementById("runBurstBtn");
+    if (burstBtn) burstBtn.onclick = runBurstWaveScan;
+
+    const fileInput = document.getElementById("scanPhotoInput");
+    if (fileInput) {
+      fileInput.onchange = (e) => analyzeUploadedPhoto(e.target.files && e.target.files[0]);
+    }
+
+    container.querySelectorAll("[data-scanmode]").forEach((btn) => {
+      btn.onclick = () => {
+        state.scanOverlayMode = btn.dataset.scanmode;
+        renderAll();
+      };
+    });
+
+    container.querySelectorAll("[data-demoscan]").forEach((btn) => {
+      btn.onclick = () => runDemoScan(btn.dataset.demoscan);
+    });
+
+    const saveBtn = document.getElementById("saveScanToJournalBtn");
+    if (saveBtn && res && res.validWaterScene) {
+      saveBtn.onclick = () => {
+        state.userReports.unshift({
+          id: "scan_" + Date.now(),
+          date: new Date().toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
+          source: `📷 Camera Scan · ${spot.shortName} (Score ${res.score})`,
+          spotId: spot.id,
+          waterClarity: res.clarityLabel,
+          headline: `${res.verdict}: ${res.headline}`,
+          body: `${res.coaching} Recommended setup: ${res.rigAdvice}.`
+        });
+        saveState();
+        showGpsToast("📓 Saved camera spot scan to your Journal!");
+        state.tab = "journal";
+        renderAll();
+      };
+    }
+
+    const jumpTackle = document.getElementById("scanJumpTackleBtn");
+    if (jumpTackle) {
+      jumpTackle.onclick = () => {
+        state.tab = "tackle";
+        state.tackleSubtab = "tonight";
+        renderAll();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      };
+    }
+  }
+
   // Main Render Router
   function renderAll() {
     renderHeader();
@@ -1476,6 +1806,7 @@
     const main = document.getElementById("mainView");
     if (state.tab === "conditions") renderConditionsTab(main);
     else if (state.tab === "spots") renderSpotsTab(main);
+    else if (state.tab === "scanner") renderScannerTab(main);
     else if (state.tab === "journal") renderJournalTab(main);
     else if (state.tab === "tackle") renderTackleTab(main);
   }
@@ -1483,14 +1814,17 @@
   // Global Event Wiring
   document.getElementById("spotPickerBtn").onclick = openSpotPickerModal;
   document.getElementById("gpsNearestBtn").onclick = snapToNearestSpotGps;
+  document.getElementById("headerCatchBtn").onclick = openCatchModal;
   document.getElementById("simModalBtn").onclick = openSimModal;
-  document.getElementById("openCatchModalBtn").onclick = openCatchModal;
   document.getElementById("modalBackdrop").onclick = (e) => {
     if (e.target.id === "modalBackdrop") closeModal();
   };
 
   document.querySelectorAll(".nav-item[data-tab]").forEach((btn) => {
     btn.onclick = () => {
+      if (state.tab === "scanner" && btn.dataset.tab !== "scanner") {
+        stopCameraStream();
+      }
       state.tab = btn.dataset.tab;
       renderAll();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1504,7 +1838,7 @@
   // Hands-free real-time loops:
   // 1. Re-fetch live NOAA / Marine / NWS telemetry every 10 minutes
   setInterval(() => {
-    if (document.visibilityState === "visible") {
+    if (document.visibilityState === "visible" && !state.cameraActive) {
       warmRepresentativeStations();
     }
   }, AUTO_SYNC_MS);
@@ -1512,7 +1846,7 @@
   // 2. Advance curve markers, sunset countdown, and scores every 60 seconds
   setInterval(() => {
     const modalOpen = document.getElementById("modalBackdrop").classList.contains("open");
-    if (document.visibilityState === "visible" && !modalOpen && !state.loadingLive) {
+    if (document.visibilityState === "visible" && !modalOpen && !state.loadingLive && !state.cameraActive) {
       renderAll();
     }
   }, CLOCK_TICK_MS);

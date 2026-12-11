@@ -1,6 +1,6 @@
 // Service worker providing offline shell caching so the app still opens on the
 // beach or at Bonsteel / Archie Carr walkovers where cell reception drops.
-const CACHE_NAME = "troughline-melbeach-v3";
+const CACHE_NAME = "troughline-melbeach-v4";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -8,6 +8,7 @@ const SHELL_ASSETS = [
   "./data.js",
   "./engine.js",
   "./rig_svg.js",
+  "./scanner.js",
   "./app.js",
   "./manifest.json"
 ];

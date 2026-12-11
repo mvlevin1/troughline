@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TroughLine" />
+  <meta name="theme-color" content="#0d2235" />
+  <title>TroughLine — Melbourne Beach &amp; Space Coast Fishing</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-header">
+      <div class="header-row">
+        <button id="spotPickerBtn" class="spot-pill-btn" type="button" title="Switch Melbourne Beach / Space Coast spot">
+          <span>📍</span>
+          <span id="headerSpotName" class="spot-title">Ocean Ave Surf</span>
+          <span>▾</span>
+        </button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button id="gpsNearestBtn" class="gps-btn" type="button" title="Snap to closest beach/jetty/pier using phone GPS">🎯 GPS</button>
+          <button id="simModalBtn" class="sim-btn" type="button">⚡ Lab</button>
+        </div>
+      </div>
+      <div id="gpsToast" class="gps-toast" hidden></div>
+      <div id="headerMetaStrip" class="meta-strip"></div>
+    </header>
+
+    <div id="speciesStrip" class="species-strip" role="tablist" aria-label="Target Species"></div>
+
+    <main id="mainView" class="view-container"></main>
+
+    <nav class="bottom-nav" aria-label="Primary Tabs">
+      <div class="bottom-nav-inner">
+        <button class="nav-item active" data-tab="conditions" type="button">
+          <span class="nav-icon">🌊</span>
+          <span>Conditions</span>
+        </button>
+        <button class="nav-item" data-tab="spots" type="button">
+          <span class="nav-icon">🧭</span>
+          <span>Spots (12)</span>
+        </button>
+        <button class="nav-item nav-catch-fab" id="openCatchModalBtn" type="button">
+          <span class="nav-icon">＋</span>
+          <span>Log Catch</span>
+        </button>
+        <button class="nav-item" data-tab="journal" type="button">
+          <span class="nav-icon">📓</span>
+          <span>Journal</span>
+        </button>
+        <button class="nav-item" data-tab="tackle" type="button">
+          <span class="nav-icon">🪝</span>
+          <span>Tackle</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Universal Slide-Up Drawer for Bait/Hook/Rig SVG Diagrams, Catch Logging & Condition Lab -->
+  <div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div id="modalSheet" class="modal-sheet"></div>
+  </div>
+
+  <script src="./data.js"></script>
+  <script src="./engine.js"></script>
+  <script src="./rig_svg.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

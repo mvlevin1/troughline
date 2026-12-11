@@ -1,0 +1,17 @@
+{
+  "name": "TroughLine — Melbourne Beach Fishing",
+  "short_name": "TroughLine",
+  "description": "Hyper-local surf, Sebastian Inlet, and Indian River Lagoon fishing intelligence for Melbourne Beach, FL.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#0d2235",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%230d2235'/%3E%3Cpath d='M22 118 Q55 92 90 114 T158 108' fill='none' stroke='%2338bdf8' stroke-width='10' stroke-linecap='round'/%3E%3Cpath d='M22 140 Q55 118 90 136 T158 130' fill='none' stroke='%230ea5e9' stroke-width='7' stroke-linecap='round' opacity='0.65'/%3E%3Cpath d='M52 72 C75 48 112 50 132 70 C112 88 75 92 52 72 Z' fill='%23f59e0b'/%3E%3Cpolygon points='36,56 56,72 36,88' fill='%23f59e0b'/%3E%3Ccircle cx='116' cy='68' r='4.5' fill='%230d2235'/%3E%3C/svg%3E",
+      "sizes": "180x180",
+      "type": "image/svg+xml"
+    }
+  ]
+}

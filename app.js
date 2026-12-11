@@ -52,7 +52,9 @@
     cameraStream: null,
     cameraActive: false,
     scanningBurst: false,
+    scanVantage: "SAND", // SAND (eye-level ~5.5ft) | ELEVATED (walkover / pier ~14+ft)
     scanOverlayMode: "HUD", // HUD | HEATMAP | RAW
+    lastScanFrames: null,
     lastScanSourceCanvas: null,
     lastScanResult: null
   };
@@ -1555,8 +1557,10 @@
     stopCameraStream();
 
     if (frames.length > 0) {
+      state.lastScanFrames = frames;
       state.lastScanSourceCanvas = hiRes;
       state.lastScanResult = SCAN.analyzeFrameStack(frames, {
+        vantage: state.scanVantage,
         spot: getActiveSpot(),
         species: getActiveSpecies()
       });
@@ -1581,11 +1585,13 @@
       small.height = SCAN.GRID_H;
       const sCtx = small.getContext("2d");
       sCtx.drawImage(img, 0, 0, SCAN.GRID_W, SCAN.GRID_H);
-      const rgba = sCtx.getImageData(0, 0, SCAN.GRID_W, SCAN.GRID_H).data;
+      const rgba = new Uint8ClampedArray(sCtx.getImageData(0, 0, SCAN.GRID_W, SCAN.GRID_H).data);
 
       URL.revokeObjectURL(url);
+      state.lastScanFrames = [rgba];
       state.lastScanSourceCanvas = hiRes;
       state.lastScanResult = SCAN.analyzeFrameStack([rgba], {
+        vantage: state.scanVantage,
         spot: getActiveSpot(),
         species: getActiveSpecies()
       });
@@ -1598,8 +1604,10 @@
   function runDemoScan(presetId) {
     stopCameraStream();
     const { previewCanvas, frames } = SCAN.generateDemoScene(presetId);
+    state.lastScanFrames = frames;
     state.lastScanSourceCanvas = previewCanvas;
     state.lastScanResult = SCAN.analyzeFrameStack(frames, {
+      vantage: state.scanVantage,
       spot: getActiveSpot(),
       species: getActiveSpecies()
     });
@@ -1611,33 +1619,42 @@
     const spot = getActiveSpot();
     const species = getActiveSpecies();
     const res = state.lastScanResult;
+    const exclHeightPct = state.scanVantage === "ELEVATED" ? "26%" : "38%";
 
     container.innerHTML = `
       <section class="card" style="padding:13px;">
-        <div class="section-title" style="margin-bottom:8px;">
-          <span>📷 Water &amp; Structure Spot Scanner</span>
+        <div class="section-title" style="margin-bottom:6px;">
+          <span>📷 Perspective Spot Scanner v2</span>
           <span>Target: ${escapeHtml(species.shortName)}</span>
+        </div>
+
+        <div class="subtab-bar" style="grid-template-columns:1fr 1fr;margin-bottom:9px;">
+          <button type="button" class="subtab-btn ${state.scanVantage === "SAND" ? "active" : ""}" data-vantage="SAND">🏖️ Standing on Sand</button>
+          <button type="button" class="subtab-btn ${state.scanVantage === "ELEVATED" ? "active" : ""}" data-vantage="ELEVATED">🪜 Walkover / Pier</button>
         </div>
 
         <div class="scanner-stage">
           ${state.cameraActive ? `
             <video id="scanVideo" class="scanner-video" playsinline webkit-playsinline muted autoplay></video>
-            <div class="scanner-guide-overlay">
-              <div class="horizon-guide-line">Align ocean/lagoon horizon near this line</div>
-              <div id="scanProgressPill" class="scan-progress-pill" hidden>🌊 Reading wave sets…</div>
-              <div style="font-size:11px;color:#e2e8f0;text-align:center;background:rgba(9,25,41,0.68);padding:4px 8px;border-radius:8px;">
-                Hold steady for 3.5s so TroughLine maps breaking sandbars vs. calm troughs
+            <div class="scanner-guide-overlay" style="padding:0;">
+              <div class="horizon-guide-line" style="margin:16% 10px 0;">▲ Align ocean/lagoon horizon near here</div>
+              <div id="scanProgressPill" class="scan-progress-pill" hidden>🌊 Reading offshore wave sets…</div>
+              <div style="height:${exclHeightPct};background:rgba(9,25,41,0.56);border-top:1.8px dashed #fbbf24;display:flex;align-items:center;justify-content:center;padding:6px 10px;text-align:center;">
+                <span style="font-size:11px;font-weight:800;color:#fde68a;">
+                  ⬇️ SHOREBREAK &amp; BODY SHADOW AUTO-IGNORED HERE<br/>
+                  <span style="font-weight:600;color:#cbd5e1;">Keep open water (15–90 yds out) in the clear upper window</span>
+                </span>
               </div>
             </div>
           ` : `
             <canvas id="scanResultCanvas" width="480" height="360" class="scanner-canvas"></canvas>
             ${!res ? `
               <div class="scanner-guide-overlay" style="justify-content:center;align-items:center;text-align:center;background:rgba(9,25,41,0.72);">
-                <div style="max-width:290px;color:#e2e8f0;">
+                <div style="max-width:295px;color:#e2e8f0;">
                   <div style="font-size:28px;margin-bottom:6px;">🌊 🎯 🪨</div>
-                  <strong style="font-size:15px;color:#fff;">Point at the Surf, Inlet, or Lagoon</strong>
+                  <strong style="font-size:15px;color:#fff;">Offshore Trough &amp; Rip-Cut Reader</strong>
                   <p style="font-size:12px;color:#cbd5e1;margin:6px 0 0;">
-                    Detects breaking sandbars, calm inside troughs, rip-cut funnels, dirty catfish silt, sargassum weed, and stationary coquina rock snags.
+                    Automatically masks out ankle-deep shorebreak wash &amp; your own shadow at the bottom so it only scores real fishable water 15–100 yards out.
                   </p>
                 </div>
               </div>
@@ -1760,6 +1777,20 @@
       };
     });
 
+    container.querySelectorAll("[data-vantage]").forEach((btn) => {
+      btn.onclick = () => {
+        state.scanVantage = btn.dataset.vantage;
+        if (state.lastScanFrames && state.lastScanFrames.length > 0) {
+          state.lastScanResult = SCAN.analyzeFrameStack(state.lastScanFrames, {
+            vantage: state.scanVantage,
+            spot: getActiveSpot(),
+            species: getActiveSpecies()
+          });
+        }
+        renderAll();
+      };
+    });
+
     container.querySelectorAll("[data-demoscan]").forEach((btn) => {
       btn.onclick = () => runDemoScan(btn.dataset.demoscan);
     });
@@ -1832,7 +1863,17 @@
   });
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    let refreshingSw = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!refreshingSw) {
+        refreshingSw = true;
+        window.location.reload();
+      }
+    });
+    navigator.serviceWorker
+      .register("./sw.js")
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
   }
 
   // Hands-free real-time loops:

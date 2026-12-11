@@ -1,6 +1,6 @@
-// Service worker providing offline shell caching so the app still opens on the
-// beach or at Bonsteel / Archie Carr walkovers where cell reception drops.
-const CACHE_NAME = "troughline-melbeach-v4";
+// Service worker providing network-first fresh updates when online + instant
+// cached shell fallback when offline on remote Melbourne Beach walkovers.
+const CACHE_NAME = "troughline-melbeach-v5";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -31,7 +31,6 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// Network-first for live NOAA / Open-Meteo / NWS APIs; cache-first fallback for app shell.
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) {
@@ -40,16 +39,39 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
+
+  // Network-first (2.5s timeout) so code updates appear on first open, falling back to cache offline.
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request)
+    new Promise((resolve) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          caches.match(event.request).then((cached) => {
+            if (cached && !settled) {
+              settled = true;
+              resolve(cached);
+            }
+          });
+        }
+      }, 2500);
+
+      fetch(event.request)
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
-          return res;
+          clearTimeout(timer);
+          if (!settled) {
+            settled = true;
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
+            resolve(res);
+          }
         })
-        .catch(() => cached);
-      return cached || fetchPromise;
+        .catch(() => {
+          clearTimeout(timer);
+          if (!settled) {
+            settled = true;
+            resolve(caches.match(event.request));
+          }
+        });
     })
   );
 });

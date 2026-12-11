@@ -1,20 +1,17 @@
 // ============================================================================
-// TroughLine — Perspective-Aware Optical Spot Scanner v2 (scanner.js)
+// TroughLine — Perspective & Shadow-Immune Spot Scanner v6 (scanner.js)
 // ============================================================================
-// Fixes two major real-world beach vision failure modes:
-// 1. Foreshore / Shorebreak Exclusion: On a smartphone lens (~26mm), the ankle-
-//    deep swash & shorebreak lip 10–25 ft at your feet occupies the bottom
-//    38–48% of pixels below the horizon, while the real 15–90 yd trough & outer
-//    sandbar are compressed near the top 8–55% below the horizon. v2 explicitly
-//    detects and masks out the foreshore swash/shorebreak zone so shorebreak
-//    never masquerades as an outer bar or muddies water-clarity readings.
-// 2. Angler / Walkover Shadow Rejection: Rejects shadows via three physical laws:
-//    (a) Foreground/bottom-edge connectivity flood-fill (body & boardwalk shadows
-//        originate from the bottom/foreshore),
-//    (b) Skylight chromaticity (shadows are cool blue-shifted B >= R, whereas
-//        coquina/worm-rock is warm/neutral dark brown-grey), and
-//    (c) Hydrodynamic boil collar (waves break/foam around real shallow rocks,
-//        whereas waves pass smoothly through a shadow without breaking!).
+// Solves real-world iPhone beach camera physics:
+// 1. Exact Aspect-Ratio Center Crop (`drawCoverToCanvas`): Prevents portrait
+//    iPhone video (9:16 / 3:4) from pulling hidden feet, wet sand, and body
+//    shadows from below the 4:3 viewfinder into the analysis buffer.
+// 2. Bottom-Up Shorebreak Apron Detector: Scans UPWARD from the bottom of the
+//    frame through wet reflective sand (which reflects blue sky!) and crashing
+//    shorebreak rollers until foam drops into calmer water, excluding the
+//    entire nearshore shorebreak zone from bar/trough/clarity scoring.
+// 3. Row-Relative Shadow Rejection: Detects shadows by comparing each pixel
+//    against its own horizontal row's median brightness (`lum < rowMedian * 0.84`),
+//    catching shadows on bright wet sand, shallow swash, and open water alike.
 
 (function (root) {
   const GRID_W = 160;
@@ -22,6 +19,31 @@
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
+  }
+
+  // Matches CSS `object-fit: cover` pixel-for-pixel so portrait iPhone video
+  // NEVER sneaks off-screen feet/shadows/shorebreak into the analysis canvas!
+  function drawCoverToCanvas(source, destCanvas) {
+    const srcW = source.videoWidth || source.naturalWidth || source.width;
+    const srcH = source.videoHeight || source.naturalHeight || source.height;
+    const dstW = destCanvas.width;
+    const dstH = destCanvas.height;
+    const ctx = destCanvas.getContext("2d", { willReadFrequently: true });
+    if (!srcW || !srcH) {
+      ctx.drawImage(source, 0, 0, dstW, dstH);
+      return;
+    }
+    const srcAspect = srcW / srcH;
+    const dstAspect = dstW / dstH;
+    let sx = 0, sy = 0, sw = srcW, sh = srcH;
+    if (srcAspect > dstAspect) {
+      sw = srcH * dstAspect;
+      sx = (srcW - sw) / 2;
+    } else {
+      sh = srcW / dstAspect;
+      sy = (srcH - sh) / 2;
+    }
+    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, dstW, dstH);
   }
 
   function rgbToHsvLum(r, g, b) {
@@ -42,17 +64,32 @@
     return { h, s, v: max, lum };
   }
 
+  function medianOfRow(arr, rowOffset, len) {
+    const copy = new Float32Array(len);
+    for (let i = 0; i < len; i++) copy[i] = arr[rowOffset + i];
+    copy.sort();
+    return copy[Math.floor(len * 0.60)]; // 60th percentile = unshadowed ambient row brightness!
+  }
+
   /**
-   * Analyze a stack of RGBA frames (each GRID_W * GRID_H * 4).
-   * context.vantage: "SAND" (eye-level ~5.5 ft on beach) | "ELEVATED" (dune walkover / pier ~14+ ft)
+   * Analyze a stack of RGBA frames (GRID_W * GRID_H * 4).
+   * context.shoreMaskPct: user-adjustable minimum bottom exclusion % (default 42 on sand, 28 on walkover)
    */
   function analyzeFrameStack(rgbaFrames, context = {}) {
     const vantage = context.vantage || "SAND";
+    const defaultMaskPct = vantage === "ELEVATED" ? 28 : 42;
+    const minBottomMaskPct = clamp(
+      context.shoreMaskPct != null ? Number(context.shoreMaskPct) : defaultMaskPct,
+      18,
+      68
+    );
+
     const nFrames = rgbaFrames.length;
     const N = GRID_W * GRID_H;
 
     const foamSum = new Float32Array(N);
     const lumSum = new Float32Array(N);
+    const lumSqSum = new Float32Array(N);
     const motionSum = new Float32Array(N);
     const prevLum = new Float32Array(N);
     const rSum = new Float32Array(N);
@@ -75,9 +112,10 @@
         const b = data[p + 2];
         const { h, s, lum } = rgbToHsvLum(r, g, b);
 
-        const isFoam = (lum > 0.74 && s < 0.24) ? 1.0 : (lum > 0.64 && s < 0.15 ? 0.65 : 0.0);
+        const isFoam = (lum > 0.73 && s < 0.25) ? 1.0 : (lum > 0.63 && s < 0.16 ? 0.65 : 0.0);
         foamSum[i] += isFoam;
         lumSum[i] += lum;
+        lumSqSum[i] += lum * lum;
         if (f > 0) {
           motionSum[i] += Math.abs(lum - prevLum[i]);
         }
@@ -102,6 +140,7 @@
 
     const foamMean = new Float32Array(N);
     const lumMean = new Float32Array(N);
+    const lumStd = new Float32Array(N);
     const motionMean = new Float32Array(N);
     const rMean = new Float32Array(N);
     const gMean = new Float32Array(N);
@@ -111,7 +150,9 @@
 
     for (let i = 0; i < N; i++) {
       foamMean[i] = foamSum[i] / nFrames;
-      lumMean[i] = lumSum[i] / nFrames;
+      const lm = lumSum[i] / nFrames;
+      lumMean[i] = lm;
+      lumStd[i] = Math.sqrt(Math.max(0, lumSqSum[i] / nFrames - lm * lm));
       motionMean[i] = nFrames > 1 ? motionSum[i] / (nFrames - 1) : 0.0;
       rMean[i] = rSum[i] / nFrames;
       gMean[i] = gSum[i] / nFrames;
@@ -123,182 +164,87 @@
     }
 
     // ------------------------------------------------------------------------
-    // Step 1: Horizon Finder + Foreshore / Shorebreak / Shadow Cutoff (`swashStartY`)
+    // Step 1: Row-Relative Shadow Mask (Catches Shadows on Bright Sand & Water!)
     // ------------------------------------------------------------------------
-    const rowLum = new Float32Array(GRID_H);
+    // A body/phone/walkover shadow makes pixels 16–75% darker than unshadowed
+    // pixels on the SAME horizontal row! Flood-filling row-relative dark pixels
+    // from the bottom & lower sides catches shadows even on bright glazed wet sand.
+    const rowRefLum = new Float32Array(GRID_H);
     const rowWaterLike = new Float32Array(GRID_H);
-    const rowSandOrShadowLike = new Float32Array(GRID_H);
-    const rowFoamFull = new Float32Array(GRID_H);
+    const rowDrySandLike = new Float32Array(GRID_H);
+    const rowFoamRaw = new Float32Array(GRID_H);
 
     for (let y = 0; y < GRID_H; y++) {
-      let lAcc = 0, wAcc = 0, sAcc = 0, fAcc = 0;
+      rowRefLum[y] = medianOfRow(lumMean, y * GRID_W, GRID_W);
+      let wAcc = 0, sAcc = 0, fAcc = 0;
       for (let x = 0; x < GRID_W; x++) {
         const i = y * GRID_W + x;
         const h = hueMean[i];
         const l = lumMean[i];
         const r = rMean[i], b = bMean[i];
-        lAcc += l;
         fAcc += foamMean[i];
 
         const coolWater = h >= 135 && h <= 252 && l > 0.10 && l < 0.90;
-        const foamPixel = foamMean[i] > 0.42;
+        const foamPixel = foamMean[i] > 0.40;
         if (coolWater || foamPixel) wAcc += 1;
 
-        // Lit beach sand (warm tan) OR shadowed beach sand (very dark low-motion foreground)
-        const litSand = h >= 14 && h <= 56 && r > b * 1.14 && l > 0.25 && foamMean[i] < 0.35;
-        const shadowedGround = y > GRID_H * 0.52 && l < 0.26 && foamMean[i] < 0.18 && (nFrames > 1 ? motionMean[i] < 0.03 : true);
-        if (litSand || shadowedGround) sAcc += 1;
+        const litSand = h >= 12 && h <= 58 && r > b * 1.12 && l > 0.24 && foamMean[i] < 0.35;
+        if (litSand) sAcc += 1;
       }
-      rowLum[y] = lAcc / GRID_W;
       rowWaterLike[y] = wAcc / GRID_W;
-      rowSandOrShadowLike[y] = sAcc / GRID_W;
-      rowFoamFull[y] = fAcc / GRID_W;
+      rowDrySandLike[y] = sAcc / GRID_W;
+      rowFoamRaw[y] = fAcc / GRID_W;
     }
 
-    // Find TRUE sky-to-ocean horizon by scanning TOP-DOWN from the top of the frame.
-    // Crucial optical rule: every row ABOVE the true horizon must be continuous sky
-    // (`rowLum >= 0.48`), so a bright white offshore sandbar (which has darker ocean
-    // water above it!) can NEVER be mistaken for the sky horizon!
+    // Find TRUE sky-to-ocean horizon scanning top-down (continuous bright sky at top)
     let horizonY = 3;
-    let foundSkyTop = rowLum[1] >= 0.48 && rowLum[2] >= 0.48;
-    if (foundSkyTop) {
-      for (let y = 5; y < Math.round(GRID_H * 0.56); y++) {
-        const aboveLum = (rowLum[y - 3] + rowLum[y - 2] + rowLum[y - 1]) / 3;
-        const belowLum = (rowLum[y + 1] + rowLum[y + 2] + rowLum[y + 3]) / 3;
-        const drop = aboveLum - belowLum;
-        if (drop >= 0.08 && belowLum < 0.68 && rowWaterLike[Math.min(GRID_H - 1, y + 3)] >= 0.38) {
-          horizonY = y;
-          break; // Stop at FIRST sky->ocean transition so offshore whitewater bars stay below horizonY!
-        }
-        // If luminance already dropped into dark ocean water gradually (hazy horizon), lock here:
-        if (rowLum[y] < 0.46 && rowWaterLike[y] >= 0.50) {
+    if (rowRefLum[1] >= 0.48 && rowRefLum[2] >= 0.48) {
+      for (let y = 5; y < Math.round(GRID_H * 0.54); y++) {
+        const aboveLum = (rowRefLum[y - 3] + rowRefLum[y - 2] + rowRefLum[y - 1]) / 3;
+        const belowLum = (rowRefLum[y + 1] + rowRefLum[y + 2] + rowRefLum[y + 3]) / 3;
+        if ((aboveLum - belowLum >= 0.08 && belowLum < 0.68 && rowWaterLike[Math.min(GRID_H - 1, y + 3)] >= 0.36) ||
+            (rowRefLum[y] < 0.46 && rowWaterLike[y] >= 0.50)) {
           horizonY = y;
           break;
         }
       }
     }
 
-    // Find raw sand edge starting from 25% height (catches camera aimed steeply down at sand/feet!)
-    let rawSandY = GRID_H - 4;
-    for (let y = Math.round(GRID_H * 0.25); y < GRID_H - 3; y++) {
-      if (rowSandOrShadowLike[y] >= 0.48 && rowSandOrShadowLike[y + 2] >= 0.50) {
-        rawSandY = y;
-        break;
-      }
-    }
-
-    // CRITICAL PERSPECTIVE CUTOFF (`swashStartY`):
-    // Even before dry sand starts at `rawSandY`, the ankle-deep shorebreak lip &
-    // receding swash (and your body shadow!) sit immediately above `rawSandY`.
-    // On eye-level beach sand ("SAND"), fishable water (>15 yds out) sits in the
-    // upper 58% of the horizon-to-sand span; on an elevated walkover ("ELEVATED"),
-    // fishable water extends down to ~72% of the horizon-to-sand span.
-    const maxFishableFrac = vantage === "ELEVATED" ? 0.72 : 0.58;
-    let swashStartY = Math.min(
-      rawSandY - 4,
-      horizonY + Math.round((GRID_H - horizonY) * maxFishableFrac)
-    );
-
-    // Also look for a prominent inshore shorebreak foam band right above rawSandY
-    // and place `swashStartY` ABOVE that shorebreak band so we never confuse the
-    // shorebreak slap with an offshore sandbar!
-    const shorebreakSearchTop = Math.max(horizonY + 18, Math.round(horizonY + (rawSandY - horizonY) * 0.52));
-    for (let y = shorebreakSearchTop; y < rawSandY - 2; y++) {
-      if (rowFoamFull[y] >= 0.42) {
-        swashStartY = Math.min(swashStartY, y - 3);
-        break;
-      }
-    }
-    swashStartY = Math.min(rawSandY - 3, Math.max(horizonY + 6, swashStartY));
-
-    // Validate that the fishable band (`horizonY .. swashStartY`) actually contains open water
-    const fishableRows = swashStartY - horizonY;
-    let waterPixelRatio = 0;
-    let sandInBandRatio = 0;
-    for (let y = horizonY; y < Math.max(horizonY + 1, swashStartY); y++) {
-      waterPixelRatio += rowWaterLike[y];
-      sandInBandRatio += rowSandOrShadowLike[y];
-    }
-    if (fishableRows > 0) {
-      waterPixelRatio /= fishableRows;
-      sandInBandRatio /= fishableRows;
-    }
-
-    if (fishableRows < 14 || waterPixelRatio < 0.36 || sandInBandRatio > 0.35) {
-      return {
-        validWaterScene: false,
-        gridW: GRID_W,
-        gridH: GRID_H,
-        horizonY,
-        shoreY: swashStartY,
-        rawSandY,
-        score: 0,
-        verdict: "AIM HIGHER AT OPEN WATER",
-        verdictTone: "slow",
-        headline: "Camera is aimed too low at sand/shorebreak or indoors",
-        coaching: "Tilt your phone slightly UP so the horizon sits near the top dashed line and open water 20–100 yards out fills the center of the screen (keeping your shadow and the shorebreak at the very bottom).",
-        metrics: [],
-        targets: [],
-        hazards: [],
-        foamMean,
-        shadowMask: new Uint8Array(N),
-        weedMask: new Float32Array(N),
-        rockMask: new Float32Array(N)
-      };
-    }
-
-    // ------------------------------------------------------------------------
-    // Step 2: Bottom-Connected Shadow Mask (Eliminates Angler & Walkover Shadows!)
-    // ------------------------------------------------------------------------
-    // Any dark patch (`lum < ambientWaterLum * 0.72`) that touches `y >= swashStartY - 2`
-    // (or left/right bottom corners) is flood-filled as FOREGROUND SHADOW and ignored!
-    let sumWaterLum = 0, cntWaterLum = 0;
-    let bgR = 0, bgG = 0, bgB = 0, bgCnt = 0;
-    for (let y = horizonY + 2; y < swashStartY; y++) {
-      for (let x = 0; x < GRID_W; x++) {
-        const i = y * GRID_W + x;
-        if (foamMean[i] < 0.35 && lumMean[i] > 0.18 && lumMean[i] < 0.82) {
-          sumWaterLum += lumMean[i];
-          cntWaterLum++;
-          bgR += rMean[i]; bgG += gMean[i]; bgB += bMean[i]; bgCnt++;
-        }
-      }
-    }
-    const ambientLum = cntWaterLum > 20 ? sumWaterLum / cntWaterLum : 0.42;
-    if (bgCnt > 0) { bgR /= bgCnt; bgG /= bgCnt; bgB /= bgCnt; }
-
+    // Flood-fill foreground shadows starting from bottom 30% & lower side borders
     const shadowMask = new Uint8Array(N);
-    const darkThresh = Math.max(0.24, ambientLum * 0.74);
-    const queue = [];
+    const isShadowCandidate = (idx, y) => {
+      const l = lumMean[idx];
+      const ref = rowRefLum[y];
+      return foamMean[idx] < 0.28 && (l < ref * 0.83 || l < 0.22);
+    };
 
-    // Seed flood-fill along the foreshore boundary (`swashStartY - 2 .. GRID_H - 1`)
-    for (let y = Math.max(horizonY + 6, swashStartY - 2); y < GRID_H; y++) {
+    const queue = [];
+    const seedStartY = Math.round(GRID_H * 0.68);
+    for (let y = seedStartY; y < GRID_H; y++) {
       for (let x = 0; x < GRID_W; x++) {
         const i = y * GRID_W + x;
-        if (lumMean[i] < darkThresh && foamMean[i] < 0.25) {
+        if (isShadowCandidate(i, y)) {
           shadowMask[i] = 1;
           queue.push(i);
         }
       }
     }
-
-    // Propagate connected dark shadow region upward so tall angler/boardwalk/pier
-    // shadows projecting out onto the water are completely masked out!
     let qHead = 0;
     while (qHead < queue.length) {
       const curr = queue[qHead++];
       const cy = Math.floor(curr / GRID_W);
       const cx = curr % GRID_W;
-      if (cy <= horizonY + 4) continue;
-      const neighbors = [
+      if (cy <= horizonY + 3) continue;
+      const nbs = [
         curr - GRID_W,
         curr + GRID_W,
         cx > 0 ? curr - 1 : -1,
         cx + 1 < GRID_W ? curr + 1 : -1
       ];
-      for (const nb of neighbors) {
+      for (const nb of nbs) {
         if (nb >= 0 && nb < N && !shadowMask[nb]) {
-          if (lumMean[nb] < darkThresh && foamMean[nb] < 0.25) {
+          const ny = Math.floor(nb / GRID_W);
+          if (isShadowCandidate(nb, ny)) {
             shadowMask[nb] = 1;
             queue.push(nb);
           }
@@ -306,13 +252,106 @@
       }
     }
 
+    // Dilate shadowMask by 3 pixels so shadow penumbra edges NEVER create fake seams/targets!
+    const dilatedShadow = new Uint8Array(shadowMask);
+    for (let y = horizonY; y < GRID_H - 3; y++) {
+      for (let x = 3; x < GRID_W - 3; x++) {
+        if (shadowMask[y * GRID_W + x]) {
+          for (let dy = -3; dy <= 3; dy++) {
+            for (let dx = -3; dx <= 3; dx++) {
+              dilatedShadow[(y + dy) * GRID_W + (x + dx)] = 1;
+            }
+          }
+        }
+      }
+    }
+
     // ------------------------------------------------------------------------
-    // Step 3: Fishable Zone Clarity, Sargassum Weed & Boil-Verified Coquina Rock
+    // Step 2: Bottom-Up Shorebreak Apron & Wet-Sand Exclusion (`swashStartY`)
     // ------------------------------------------------------------------------
-    // Notice we ONLY analyze `y = horizonY + 2 .. swashStartY` (excluding shorebreak!)
-    // AND skip `shadowMask[i] === 1`!
+    // Start with the perspective geometric cutoff (`100% - minBottomMaskPct`)
+    let rawSandY = GRID_H - 3;
+    for (let y = Math.round(GRID_H * 0.25); y < GRID_H - 3; y++) {
+      if (rowDrySandLike[y] >= 0.45 && rowDrySandLike[y + 2] >= 0.45) {
+        rawSandY = y;
+        break;
+      }
+    }
+
+    let swashStartY = Math.min(
+      rawSandY - 4,
+      Math.round(GRID_H * (1 - minBottomMaskPct / 100))
+    );
+
+    // Bottom-Up Shorebreak Climb: if crashing shorebreak whitewater extends ABOVE
+    // `swashStartY` in the lower half of the ocean view, climb UP past the entire
+    // shorebreak foam apron until we reach calmer deeper water (`rowFoam < 0.24`)!
+    const maxClimbTop = horizonY + Math.round((swashStartY - horizonY) * 0.52);
+    let yScan = Math.min(GRID_H - 4, swashStartY + 8);
+    // Find if there's an active shorebreak roller near the cutoff boundary
+    let inShorebreakApron = false;
+    for (let y = yScan; y >= Math.max(maxClimbTop, swashStartY - 12); y--) {
+      if (rowFoamRaw[y] >= 0.30) {
+        inShorebreakApron = true;
+        swashStartY = Math.min(swashStartY, y - 3);
+      } else if (inShorebreakApron && rowFoamRaw[y] < 0.20) {
+        // Reached the clean green water just BEYOND the shorebreak!
+        swashStartY = Math.min(swashStartY, y);
+        break;
+      }
+    }
+
+    const fishableRows = swashStartY - horizonY;
+    let waterPixelRatio = 0;
+    let sandInBandRatio = 0;
+    for (let y = horizonY; y < Math.max(horizonY + 1, swashStartY); y++) {
+      waterPixelRatio += rowWaterLike[y];
+      sandInBandRatio += rowDrySandLike[y];
+    }
+    if (fishableRows > 0) {
+      waterPixelRatio /= fishableRows;
+      sandInBandRatio /= fishableRows;
+    }
+
+    if (fishableRows < 12 || waterPixelRatio < 0.36 || sandInBandRatio > 0.34) {
+      return {
+        validWaterScene: false,
+        gridW: GRID_W,
+        gridH: GRID_H,
+        horizonY,
+        shoreY: Math.max(horizonY + 8, swashStartY),
+        rawSandY,
+        score: 0,
+        verdict: "TILT UP TOWARD HORIZON",
+        verdictTone: "slow",
+        headline: "Frame is mostly shorebreak, sand, shadow, or indoors",
+        coaching: "Tilt your phone UP 15–20° so the distant ocean/lagoon horizon sits near the top guide line. That pushes your shadow and the shorebreak down into the dark excluded bottom box so the scanner reads the real trough 20–90 yards out!",
+        metrics: [],
+        targets: [],
+        hazards: [],
+        foamMean,
+        shadowMask: dilatedShadow,
+        weedMask: new Float32Array(N),
+        rockMask: new Float32Array(N)
+      };
+    }
+
+    // ------------------------------------------------------------------------
+    // Step 3: Offshore Zone Clarity, Sargassum & Boil-Verified Reefs
+    // ------------------------------------------------------------------------
     const weedMask = new Float32Array(N);
     const rockMask = new Float32Array(N);
+
+    let bgR = 0, bgG = 0, bgB = 0, bgCnt = 0;
+    for (let y = horizonY + 2; y < swashStartY; y++) {
+      for (let x = 0; x < GRID_W; x++) {
+        const i = y * GRID_W + x;
+        if (!dilatedShadow[i] && foamMean[i] < 0.35 && lumMean[i] > 0.18 && lumMean[i] < 0.82) {
+          bgR += rMean[i]; bgG += gMean[i]; bgB += bMean[i]; bgCnt++;
+        }
+      }
+    }
+    if (bgCnt > 0) { bgR /= bgCnt; bgG /= bgCnt; bgB /= bgCnt; }
 
     let cleanColorAcc = 0;
     let siltColorAcc = 0;
@@ -325,40 +364,35 @@
     for (let y = horizonY + 2; y < swashStartY; y++) {
       for (let x = 0; x < GRID_W; x++) {
         const i = y * GRID_W + x;
-        if (shadowMask[i]) continue; // Never score your own shadow!
+        if (dilatedShadow[i]) continue;
 
         validZonePixels++;
         const f = foamMean[i];
         const l = lumMean[i];
         const s = satMean[i];
         const h = hueMean[i];
-        const r = rMean[i], g = gMean[i], b = bMean[i];
+        const r = rMean[i], b = bMean[i];
         totalFoamAcc += f;
 
-        // Coquina / Jetty Rock Verification (3 Physical Checks):
-        // 1. Dark & stationary (`l < 0.22`, low motion, NOT bottom-connected shadow),
-        // 2. NOT cool blue-sky shadow (`b <= r * 1.12` — rock/algae is warm/neutral dark),
-        // 3. Hydrodynamic wave boil/foam collar within ±5 px (`perimeterFoam >= 0.16`)!
-        const stationaryEnough = nFrames >= 4 ? motionMean[i] < 0.042 : l < 0.16;
-        const notBlueShadow = b <= r * 1.12 + 6;
-        if (f < 0.20 && l < 0.22 && s < 0.38 && stationaryEnough && notBlueShadow && y > horizonY + 5 && y < swashStartY - 4) {
+        // Offshore Reef / Rock Boil: dark, stationary, NOT blue shadow, NOT bottom-connected,
+        // AND surrounded by breaking whitewater boil (`maxNearFoam >= 0.20`)!
+        const stationaryEnough = nFrames >= 4 ? motionMean[i] < 0.038 : l < 0.15;
+        const notBlueShadow = b <= r * 1.08 + 4;
+        if (f < 0.18 && l < 0.20 && s < 0.36 && stationaryEnough && notBlueShadow && y > horizonY + 4 && y < swashStartY - 5) {
           let maxNearFoam = 0;
-          for (let dy = -5; dy <= 5; dy += 2) {
-            for (let dx = -5; dx <= 5; dx += 2) {
-              const ny = clamp(y + dy, horizonY, swashStartY - 1);
-              const nx = clamp(x + dx, 0, GRID_W - 1);
-              const nf = foamMean[ny * GRID_W + nx];
+          for (let dy = -4; dy <= 4; dy += 2) {
+            for (let dx = -4; dx <= 4; dx += 2) {
+              const nf = foamMean[clamp(y + dy, horizonY, swashStartY - 1) * GRID_W + clamp(x + dx, 0, GRID_W - 1)];
               if (nf > maxNearFoam) maxNearFoam = nf;
             }
           }
-          if (maxNearFoam >= 0.16) {
+          if (maxNearFoam >= 0.20) {
             rockMask[i] = 1.0;
             rockPixels++;
             continue;
           }
         }
 
-        // Floating sargassum / sea-weed mats: golden-olive clumps warmer than ambient water
         const warmerThanBg = (r - b) - (bgR - bgB) > 22;
         if (f < 0.35 && h >= 24 && h <= 72 && s >= 0.32 && l >= 0.14 && l <= 0.56 && warmerThanBg) {
           weedMask[i] = 1.0;
@@ -366,7 +400,6 @@
           continue;
         }
 
-        // Evaluate clarity on un-foamed water frames inside the offshore/trough zone
         if (nonFoamFrames[i] > 0 && l > 0.14 && l < 0.88) {
           const wr = rWaterSum[i] / nonFoamFrames[i];
           const wg = gWaterSum[i] / nonFoamFrames[i];
@@ -390,7 +423,7 @@
     const rockPct = (rockPixels / validZonePixels) * 100;
 
     // ------------------------------------------------------------------------
-    // Step 4: Perspective-Weighted Offshore Bar, Inside Trough & Rip-Cut Finder
+    // Step 4: Offshore Sandbar, Inside Trough & Rip-Cut Topology
     // ------------------------------------------------------------------------
     let maxRowFoam = 0;
     const rowFoam = new Float32Array(GRID_H);
@@ -398,7 +431,7 @@
       let s = 0, cnt = 0;
       for (let x = 8; x < GRID_W - 8; x++) {
         const idx = y * GRID_W + x;
-        if (!shadowMask[idx]) {
+        if (!dilatedShadow[idx]) {
           s += foamMean[idx];
           cnt++;
         }
@@ -407,8 +440,6 @@
       if (rowFoam[y] > maxRowFoam) maxRowFoam = rowFoam[y];
     }
 
-    // A thin 3–5 px offshore sandbar only covers ~5% of total ocean pixels in perspective,
-    // so only classify as calm lagoon when NO breaking wave line exists (`maxRowFoam < 0.20`).
     const isCalmLagoon = avgFoam < 0.05 && maxRowFoam < 0.20;
     let outerBarY = null;
     let outerBarStrength = 0;
@@ -418,14 +449,12 @@
     let ripCutContrast = 0;
 
     if (!isCalmLagoon) {
-      // Offshore breaking bar sits in the upper 62% of the FISHABLE zone (well offshore of shorebreak!).
-      // Weight upper rows slightly higher (perspective compensation: 75-yd bar is thinner in pixels).
-      const barSearchEnd = horizonY + Math.round(fishableRows * 0.65);
+      const barSearchEnd = horizonY + Math.round(fishableRows * 0.68);
       let bestWeightedBar = 0;
       for (let y = horizonY + 3; y < barSearchEnd; y++) {
         const localPeak = Math.max(rowFoam[y], (rowFoam[y - 1] + rowFoam[y] + rowFoam[y + 1]) / 3);
-        const zFrac = (y - horizonY) / fishableRows; // 0 near horizon .. 0.65 mid-surf
-        const perspBoost = 1.25 - 0.35 * zFrac;
+        const zFrac = (y - horizonY) / fishableRows;
+        const perspBoost = 1.28 - 0.38 * zFrac;
         if (localPeak >= 0.22 && localPeak * perspBoost > bestWeightedBar) {
           bestWeightedBar = localPeak * perspBoost;
           outerBarStrength = localPeak;
@@ -433,11 +462,10 @@
         }
       }
 
-      // Search shoreward of `outerBarY` (but STILL above `swashStartY` shorebreak!) for calm Inside Trough
-      if (outerBarY != null && outerBarY + 4 < swashStartY - 2 && avgFoam < 0.46) {
+      if (outerBarY != null && outerBarY + 4 < swashStartY - 1 && avgFoam < 0.46) {
         let minTroughFoam = 1.0;
-        for (let y = outerBarY + 4; y < swashStartY - 1; y++) {
-          const smooth = (rowFoam[y - 1] + rowFoam[y] + rowFoam[y + 1]) / 3;
+        for (let y = outerBarY + 4; y < swashStartY; y++) {
+          const smooth = (rowFoam[y - 1] + rowFoam[y] + rowFoam[Math.min(swashStartY - 1, y + 1)]) / 3;
           if (smooth < minTroughFoam) {
             minTroughFoam = smooth;
             troughY = y;
@@ -449,7 +477,6 @@
         }
       }
 
-      // Scan laterally along `outerBarY` (±3 rows) for a dark Rip Cut channel breaking the offshore bar!
       if (outerBarY != null) {
         const colFoam = new Float32Array(GRID_W);
         for (let x = 0; x < GRID_W; x++) {
@@ -467,14 +494,12 @@
           let centerGap = 0, leftShoulder = 0, rightShoulder = 0;
           for (let k = -win; k <= win; k++) centerGap += colFoam[cx + k];
           centerGap /= (2 * win + 1);
-
           for (let k = 1; k <= 18; k++) {
             leftShoulder += colFoam[Math.max(4, cx - win - k)];
             rightShoulder += colFoam[Math.min(GRID_W - 5, cx + win + k)];
           }
           leftShoulder /= 18;
           rightShoulder /= 18;
-
           const contrast = Math.min(leftShoulder, rightShoulder) - centerGap;
           if (contrast > ripCutContrast && contrast >= 0.15 && centerGap < 0.34) {
             ripCutContrast = contrast;
@@ -484,7 +509,6 @@
       }
     }
 
-    // Hazard bounding boxes strictly within the fishable zone (`horizonY + 4 .. swashStartY - 3`)
     const hazards = [];
     const rockBox = findLargestBlobBox(rockMask, horizonY + 4, swashStartY - 3, 10);
     if (rockBox && rockPct >= 0.8) {
@@ -496,13 +520,13 @@
     }
 
     // ------------------------------------------------------------------------
-    // Step 5: Score & Place Cast Target Strictly Outside Shorebreak & Shadow
+    // Step 5: Score & Place Target Strictly in Offshore / Trough Window
     // ------------------------------------------------------------------------
     let structurePts = 48;
-    let structureText = "Open surf — walk 50 yds to find a bar cut or deeper green trough";
+    let structureText = "Featureless open water — walk 50 yds to find an offshore bar or cut";
 
     if (isCalmLagoon) {
-      const seam = findCalmSeamTarget(lumMean, shadowMask, horizonY + 4, swashStartY - 4);
+      const seam = findCalmSeamTarget(lumMean, dilatedShadow, horizonY + 4, swashStartY - 4);
       structurePts = seam.strength > 0.09 ? 82 : 66;
       structureText = seam.strength > 0.09
         ? "Visible grass/sand depth seam in calm water"
@@ -515,7 +539,7 @@
       structureText = "Defined Rip Cut channel breaking through offshore sandbar";
     } else if (troughY != null && troughCalmDepth >= 0.16) {
       structurePts = 85;
-      structureText = "Clean Inside Trough (15–40 yds out) buffered by outer bar";
+      structureText = "Clean Inside Trough (20–45 yds out) buffered by outer bar";
     } else if ((avgFoam > 0.42 || siltScore01 > 0.45) && troughY == null) {
       structurePts = 18;
       structureText = "Closed-out offshore whitewater churn — no reformed trough";
@@ -527,20 +551,9 @@
     else if (clarityPts < 64) clarityLabel = "Slightly Stained / Sandy";
 
     let hazardPenalty = 0;
-    let hazardSummary = "Clean fishable trough";
-    if (weedPct >= 6.0) {
-      hazardPenalty += 26;
-      hazardSummary = `Heavy sargassum (${weedPct.toFixed(0)}%) — fouls dropper rigs`;
-    } else if (weedPct >= 2.0) {
-      hazardPenalty += 10;
-      hazardSummary = `Scattered weed (${weedPct.toFixed(1)}%) — cast clean lanes`;
-    }
-    if (rockPct >= 0.8) {
-      hazardPenalty += 8;
-      hazardSummary = weedPct >= 2.0
-        ? "Reef boil + floating weed — weedless swimbait / Goofy Jig ONLY"
-        : "Offshore rock boil — holds snook & sheepshead, snags pyramid lead!";
-    }
+    if (weedPct >= 6.0) hazardPenalty += 26;
+    else if (weedPct >= 2.0) hazardPenalty += 10;
+    if (rockPct >= 0.8) hazardPenalty += 8;
 
     const finalScore = clamp(Math.round(0.50 * structurePts + 0.36 * clarityPts + 14 - hazardPenalty), 8, 98);
 
@@ -553,8 +566,8 @@
     const targets = [];
     if (finalScore >= 38) {
       if (isCalmLagoon) {
-        const seam = findCalmSeamTarget(lumMean, shadowMask, horizonY + 4, swashStartY - 4);
-        targets.push({ x: seam.x, y: seam.y, label: "🎯 #1 Cast: Depth / Grass Seam" });
+        const seam = findCalmSeamTarget(lumMean, dilatedShadow, horizonY + 4, swashStartY - 4);
+        targets.push({ x: seam.x, y: seam.y, label: "🎯 #1 Cast: Offshore Seam" });
       } else if (ripCutX != null) {
         const ty = troughY != null ? Math.round((outerBarY + troughY) / 2) : outerBarY + 3;
         targets.push({
@@ -563,17 +576,17 @@
           label: "🎯 #1 Cast: Offshore Rip-Cut Slot"
         });
       } else if (troughY != null) {
-        const bestX = findCleanestColumn(troughY, foamMean, weedMask, rockMask, shadowMask);
+        const bestX = findCleanestColumn(troughY, foamMean, weedMask, rockMask, dilatedShadow);
         targets.push({
           x: bestX,
-          y: clamp(troughY, horizonY + 6, swashStartY - 5),
-          label: "🎯 #1 Cast: Inside Trough (20–40 yds)"
+          y: clamp(troughY, horizonY + 5, swashStartY - 5),
+          label: "🎯 #1 Cast: Inside Trough (20–45 yds)"
         });
       } else if (rockBox) {
         const edgeX = rockBox.cx < GRID_W / 2 ? clamp(rockBox.x2 + 12, 16, GRID_W - 16) : clamp(rockBox.x1 - 12, 16, GRID_W - 16);
         targets.push({
           x: edgeX,
-          y: clamp(rockBox.cy, horizonY + 6, swashStartY - 6),
+          y: clamp(rockBox.cy, horizonY + 5, swashStartY - 5),
           label: "🎯 #1 Cast: Sand Pocket Beside Reef"
         });
       }
@@ -586,29 +599,30 @@
     if (finalScore < 38) {
       rigAdvice = "Relocate before rigging up";
       coaching = avgFoam > 0.42 && clarityPts < 45
-        ? "Offshore zone (past the shorebreak) is blown-out brown churn. Walk 75–150 yds down the beach to find a clean green corner, or pivot across A1A to the IRL."
-        : "No defined offshore sandbar trough in front of you (shorebreak & shadows ignored). Walk 60–100 yds north or south looking for an offshore whitewater bar with calmer green water inside it.";
+        ? "Offshore zone beyond the shorebreak is blown-out brown churn. Walk 75–150 yds down the beach or pivot across A1A to the IRL."
+        : "No defined offshore sandbar trough here (shorebreak & foreground shadows masked out). Walk 60–100 yds looking for an offshore whitewater line with calm green water inside it.";
     } else if (rockPct >= 0.8 || weedPct >= 3.0) {
       rigAdvice = weedPct >= 3.0
         ? "Weedless 3.5\" Paddle Tail on 1/4 oz EWG (30 lb Fluoro)"
         : "Single 3/8 oz Pink/Yellow 'Goofy' Jig (No Bottom Lead!)";
-      coaching = `Strong ${speciesName} ambush zone, but offshore ${rockPct >= 0.8 ? "reef/rock boils" : "floating sargassum"} will snag or foul a 2-drop sinker rig. Cast ${rigAdvice} to Target 🎯1.`;
+      coaching = `Good ${speciesName} holding water, but offshore ${rockPct >= 0.8 ? "reef boils" : "floating sargassum"} will foul bottom lead. Cast ${rigAdvice} to Target 🎯1.`;
     } else if (isCalmLagoon) {
       rigAdvice = "Clacker Popping Cork + Live Shrimp or DOA Paddle Tail";
-      coaching = `Clean calm water (${clarityLabel}). Cast past the shallow edge toward the bottom transition at Target 🎯1.`;
+      coaching = `Calm clean water (${clarityLabel}). Cast well past the shallow bank toward Target 🎯1.`;
     } else {
       rigAdvice = avgFoam > 0.34
         ? "2-Drop Float Rig + 3–4 oz Sputnik Spider Sinker"
         : "2-Drop Float Rig + 2 oz Pyramid (Sand Flea + Pink Fishbites)";
       coaching = ripCutX != null
-        ? "Prime surf setup! Shorebreak & foreground shadows masked out — cast past the shorebreak wash straight into Target 🎯1 where the offshore Rip Cut meets the inside trough."
-        : "Clean parallel Melbourne Beach trough sitting beyond the shorebreak wash. Cast right over the shorebreak lip into the calm green band at Target 🎯1.";
+        ? "Jackpot offshore structure! Shorebreak & body shadow are masked out below the yellow line — cast past the shorebreak straight into Target 🎯1."
+        : "Clean parallel Melbourne Beach trough beyond the shorebreak wash. Flip your cast over the shorebreak lip into the green trough at Target 🎯1.";
     }
 
     return {
       validWaterScene: true,
       framesUsed: nFrames,
       vantage,
+      shoreMaskPct: Math.round(((GRID_H - swashStartY) / GRID_H) * 100),
       gridW: GRID_W,
       gridH: GRID_H,
       horizonY,
@@ -626,15 +640,15 @@
       rigAdvice,
       clarityLabel,
       metrics: [
-        { label: "Offshore Struct", val: `${structurePts}/100`, sub: ripCutX != null ? "Bar + Trough + Rip Cut" : (troughY != null ? "Bar + Inside Trough" : (isCalmLagoon ? "Calm Seam" : "No Trough")) },
+        { label: "Offshore Struct", val: `${structurePts}/100`, sub: ripCutX != null ? "Bar + Trough + Rip Cut" : (troughY != null ? "Bar + Inside Trough" : (isCalmLagoon ? "Calm Seam" : "No Offshore Bar")) },
         { label: "Water Clarity", val: `${clarityPts}/100`, sub: clarityLabel },
-        { label: "Offshore Foam", val: `${Math.round(avgFoam * 100)}%`, sub: "Shorebreak excluded" },
-        { label: "Snag & Weed", val: rockPct >= 0.8 ? "Reef Boil" : (weedPct >= 2.0 ? "Weed" : "Clean"), sub: "Shadows ignored" }
+        { label: "Offshore Foam", val: `${Math.round(avgFoam * 100)}%`, sub: `Bottom ${Math.round(((GRID_H - swashStartY) / GRID_H) * 100)}% shore masked` },
+        { label: "Snag & Weed", val: rockPct >= 0.8 ? "Reef Boil" : (weedPct >= 2.0 ? "Weed" : "Clean"), sub: "Body shadow masked" }
       ],
       targets,
       hazards,
       foamMean,
-      shadowMask,
+      shadowMask: dilatedShadow,
       weedMask,
       rockMask
     };
@@ -648,11 +662,11 @@
       for (let dy = -4; dy <= 4; dy++) {
         for (let dx = -8; dx <= 8; dx++) {
           const idx = clamp(yRow + dy, 0, GRID_H - 1) * GRID_W + clamp(x + dx, 0, GRID_W - 1);
-          penalty += foamMean[idx] * 1.2 + weedMask[idx] * 3.5 + rockMask[idx] * 3.5 + (shadowMask[idx] ? 2.5 : 0);
+          penalty += foamMean[idx] * 1.2 + weedMask[idx] * 3.5 + rockMask[idx] * 3.5 + (shadowMask[idx] ? 5.0 : 0);
         }
       }
       const centerBias = 1 - Math.abs(x - GRID_W / 2) / GRID_W;
-      const sc = centerBias * 6 - penalty;
+      const sc = centerBias * 5 - penalty;
       if (sc > bestScore) {
         bestScore = sc;
         bestX = x;
@@ -663,7 +677,7 @@
 
   function findCalmSeamTarget(lumMean, shadowMask, yMin, yMax) {
     let bestX = Math.round(GRID_W * 0.52);
-    let bestY = Math.round((yMin + yMax) * 0.50);
+    let bestY = Math.round((yMin + yMax) * 0.45);
     let bestGrad = 0;
     for (let y = yMin + 4; y < yMax - 4; y += 2) {
       for (let x = 20; x < GRID_W - 20; x += 4) {
@@ -678,7 +692,7 @@
         const g1 = Math.abs(lumMean[y * GRID_W + (x + 4)] - lumMean[y * GRID_W + (x - 4)]);
         const g2 = Math.abs(lumMean[(y + 3) * GRID_W + x] - lumMean[(y - 3) * GRID_W + x]);
         const grad = g1 + g2;
-        if (grad > bestGrad && grad < 0.32) {
+        if (grad > bestGrad && grad < 0.30) {
           bestGrad = grad;
           bestX = x;
           bestY = y;
@@ -723,7 +737,6 @@
     };
   }
 
-  // Render Annotated HUD showing excluded Shorebreak/Shadow zone + Offshore Targets
   function renderAnnotatedCanvas(canvas, sourceImageCanvas, result, mode = "HUD") {
     const ctx = canvas.getContext("2d");
     const W = canvas.width;
@@ -737,19 +750,22 @@
     const sy = H / result.gridH;
     const swashPxY = result.shoreY * sy;
 
-    if (mode === "HEATMAP" && result.validWaterScene) {
-      const heat = document.createElement("canvas");
-      heat.width = result.gridW;
-      heat.height = result.gridH;
-      const hCtx = heat.getContext("2d");
-      const img = hCtx.createImageData(result.gridW, result.gridH);
-      for (let y = result.horizonY; y < result.shoreY; y++) {
-        for (let x = 0; x < result.gridW; x++) {
-          const i = y * result.gridW + x;
-          const p = i * 4;
-          if (result.shadowMask && result.shadowMask[i]) {
-            img.data[p] = 30; img.data[p + 1] = 41; img.data[p + 2] = 59; img.data[p + 3] = 150;
-          } else if (result.rockMask[i] > 0.5) {
+    // Paint excluded shadow pixels + Heatmap
+    const overlay = document.createElement("canvas");
+    overlay.width = result.gridW;
+    overlay.height = result.gridH;
+    const oCtx = overlay.getContext("2d");
+    const img = oCtx.createImageData(result.gridW, result.gridH);
+
+    for (let y = result.horizonY; y < result.shoreY; y++) {
+      for (let x = 0; x < result.gridW; x++) {
+        const i = y * result.gridW + x;
+        const p = i * 4;
+        if (result.shadowMask && result.shadowMask[i]) {
+          // Tint masked body/boardwalk shadows slate-navy so user sees they are excluded!
+          img.data[p] = 15; img.data[p + 1] = 23; img.data[p + 2] = 42; img.data[p + 3] = 165;
+        } else if (mode === "HEATMAP" && result.validWaterScene) {
+          if (result.rockMask[i] > 0.5) {
             img.data[p] = 239; img.data[p + 1] = 68; img.data[p + 2] = 68; img.data[p + 3] = 195;
           } else if (result.weedMask[i] > 0.5) {
             img.data[p] = 245; img.data[p + 1] = 158; img.data[p + 2] = 11; img.data[p + 3] = 195;
@@ -763,25 +779,25 @@
           }
         }
       }
-      hCtx.putImageData(img, 0, 0);
-      ctx.save();
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(heat, 0, 0, W, H);
-      ctx.restore();
     }
-
-    // Dim out the Excluded Shorebreak / Swash / Foreground Shadow Zone at bottom!
+    oCtx.putImageData(img, 0, 0);
     ctx.save();
-    ctx.fillStyle = "rgba(9, 25, 41, 0.52)";
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(overlay, 0, 0, W, H);
+    ctx.restore();
+
+    // Shade out the entire Shorebreak / Swash / Foreground Shadow Zone below `swashPxY`!
+    ctx.save();
+    ctx.fillStyle = "rgba(9, 25, 41, 0.68)";
     ctx.fillRect(0, swashPxY, W, H - swashPxY);
-    ctx.strokeStyle = "rgba(251, 191, 36, 0.85)";
-    ctx.lineWidth = 1.8;
-    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([7, 4]);
     ctx.beginPath();
     ctx.moveTo(0, swashPxY);
     ctx.lineTo(W, swashPxY);
     ctx.stroke();
-    drawPillLabel(ctx, 10, Math.min(H - 8, swashPxY + 17), "⬇️ SHOREBREAK & FOREGROUND SHADOWS IGNORED", "#334155");
+    drawPillLabel(ctx, 10, Math.min(H - 8, swashPxY + 18), "⬇️ SHOREBREAK & BODY SHADOW MASKED OUT", "#b45309");
 
     if (!result.validWaterScene) {
       ctx.restore();
@@ -789,17 +805,16 @@
     }
 
     // Horizon Line
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.65)";
+    ctx.strokeStyle = "rgba(125, 211, 252, 0.75)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(0, result.horizonY * sy);
     ctx.lineTo(W, result.horizonY * sy);
     ctx.stroke();
 
-    // Outer Sandbar Line
     if (result.outerBarY != null) {
       const by = result.outerBarY * sy;
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.95)";
+      ctx.strokeStyle = "#38bdf8";
       ctx.lineWidth = 2.5;
       ctx.setLineDash([8, 5]);
       ctx.beginPath();
@@ -815,19 +830,17 @@
         ctx.lineTo(W - 10, by);
       }
       ctx.stroke();
-      drawPillLabel(ctx, 10, Math.max(18, by - 8), "OUTER SANDBAR (45–90 YDS)", "#0284c7");
+      drawPillLabel(ctx, 10, Math.max(18, by - 8), "OFFSHORE SANDBAR", "#0284c7");
     }
 
-    // Inside Trough Band
     if (result.troughY != null) {
       const ty = result.troughY * sy;
       ctx.setLineDash([]);
-      ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
-      ctx.fillRect(0, ty - 12, W, 24);
-      drawPillLabel(ctx, 10, Math.min(swashPxY - 6, ty + 10), "INSIDE TROUGH (15–40 YDS)", "#059669");
+      ctx.fillStyle = "rgba(16, 185, 129, 0.20)";
+      ctx.fillRect(0, ty - 11, W, 22);
+      drawPillLabel(ctx, 10, Math.min(swashPxY - 6, ty + 9), "INSIDE TROUGH (20–45 YDS)", "#059669");
     }
 
-    // Rip Cut Funnel Arrow
     if (result.ripCutX != null && result.outerBarY != null) {
       const rx = result.ripCutX * sx;
       const topY = Math.max(result.horizonY * sy + 6, (result.outerBarY - 8) * sy);
@@ -845,7 +858,6 @@
       drawPillLabel(ctx, clamp(rx - 48, 8, W - 125), Math.max(18, topY - 10), "⚡ RIP CUT FUNNEL", "#ca8a04");
     }
 
-    // Offshore Hazard Boxes
     ctx.setLineDash([]);
     for (const hz of result.hazards) {
       const x = hz.x1 * sx;
@@ -858,12 +870,11 @@
       drawPillLabel(ctx, clamp(x, 6, W - 165), Math.max(18, y - 6), hz.label, hz.type === "ROCK" ? "#b91c1c" : "#b45309");
     }
 
-    // Primary Cast Bullseye
     for (const tgt of result.targets) {
       const tx = tgt.x * sx;
       const ty = tgt.y * sy;
       ctx.strokeStyle = "#22c55e";
-      ctx.fillStyle = "rgba(34, 197, 94, 0.25)";
+      ctx.fillStyle = "rgba(34, 197, 94, 0.28)";
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(tx, ty, 18, 0, Math.PI * 2);
@@ -906,7 +917,6 @@
     ctx.restore();
   }
 
-  // Updated realistic perspective demo scenes INCLUDING heavy shorebreak + angler shadow!
   function generateDemoScene(presetId) {
     const W = 480, H = 360;
     const previewCanvas = document.createElement("canvas");
@@ -923,15 +933,13 @@
     const nFrames = 12;
 
     for (let f = 0; f < nFrames; f++) {
-      // Sky (y = 0..76)
-      const skyGrad = pCtx.createLinearGradient(0, 0, 0, 76);
+      const skyGrad = pCtx.createLinearGradient(0, 0, 0, 72);
       skyGrad.addColorStop(0, presetId === "silty_blowout" ? "#94a3b8" : "#60a5fa");
       skyGrad.addColorStop(1, presetId === "silty_blowout" ? "#cbd5e1" : "#bae6fd");
       pCtx.fillStyle = skyGrad;
-      pCtx.fillRect(0, 0, W, 76);
+      pCtx.fillRect(0, 0, W, 72);
 
-      // Water Body (y = 76..278)
-      const waterGrad = pCtx.createLinearGradient(0, 76, 0, 278);
+      const waterGrad = pCtx.createLinearGradient(0, 72, 0, 272);
       if (presetId === "silty_blowout") {
         waterGrad.addColorStop(0, "#786652");
         waterGrad.addColorStop(1, "#9a7b5c");
@@ -941,59 +949,50 @@
         waterGrad.addColorStop(1, "#115e59");
       }
       pCtx.fillStyle = waterGrad;
-      pCtx.fillRect(0, 76, W, 202);
+      pCtx.fillRect(0, 72, W, 200);
 
-      // Wet Sand Foreshore (y = 278..360)
       pCtx.fillStyle = "#c2a882";
-      pCtx.fillRect(0, 278, W, 82);
+      pCtx.fillRect(0, 272, W, 88);
 
       const jitter = Math.sin(f * 0.9) * 3;
 
       if (presetId === "prime_rip_trough") {
-        // Perspective-compressed Offshore Bar at y = 108..122 with Rip Cut at x = 255..328
         pCtx.fillStyle = "rgba(248, 250, 252, 0.92)";
-        pCtx.fillRect(0, 108 + jitter * 0.6, 252, 12);
-        pCtx.fillRect(330, 109 - jitter * 0.6, W - 330, 12);
+        pCtx.fillRect(0, 102 + jitter * 0.6, 252, 12);
+        pCtx.fillRect(330, 103 - jitter * 0.6, W - 330, 12);
 
-        // Calm Emerald Inside Trough at y = 132..192
         pCtx.fillStyle = "rgba(6, 95, 70, 0.42)";
-        pCtx.fillRect(0, 130, W, 64);
+        pCtx.fillRect(0, 124, W, 62);
 
-        // Heavy Shorebreak Lip slapping sand at y = 232..268 (should be IGNORED!)
-        pCtx.fillStyle = "rgba(248, 250, 252, 0.94)";
-        pCtx.fillRect(0, 234 + jitter * 1.5, W, 28);
+        pCtx.fillStyle = "rgba(248, 250, 252, 0.95)";
+        pCtx.fillRect(0, 224 + jitter * 1.5, W, 34);
 
-        // Angler's Own Body Shadow projecting from bottom center onto swash & water (should be IGNORED!)
         pCtx.fillStyle = "rgba(15, 23, 42, 0.58)";
         pCtx.beginPath();
-        pCtx.ellipse(235, 315, 58, 125, 0, 0, Math.PI * 2);
+        pCtx.ellipse(235, 315, 58, 130, 0, 0, Math.PI * 2);
         pCtx.fill();
       } else if (presetId === "coquina_weed_pocket") {
         pCtx.fillStyle = "rgba(248, 250, 252, 0.86)";
-        pCtx.fillRect(0, 106 + jitter * 0.6, W, 11);
+        pCtx.fillRect(0, 100 + jitter * 0.6, W, 11);
 
-        // Offshore Coquina Reef Head at y = 148..172 WITH hydrodynamic whitewater boil collar!
-        pCtx.fillStyle = "rgba(241, 245, 249, 0.78)";
+        pCtx.fillStyle = "rgba(241, 245, 249, 0.82)";
         pCtx.beginPath();
-        pCtx.ellipse(118, 160 + jitter * 0.5, 44, 18, 0, 0, Math.PI * 2);
+        pCtx.ellipse(118, 150 + jitter * 0.5, 44, 18, 0, 0, Math.PI * 2);
         pCtx.fill();
         pCtx.fillStyle = "#292524";
         pCtx.beginPath();
-        pCtx.ellipse(118, 160, 32, 12, 0, 0, Math.PI * 2);
+        pCtx.ellipse(118, 150, 32, 11, 0, 0, Math.PI * 2);
         pCtx.fill();
 
-        // Floating Sargassum Mat in Fishable Zone
         pCtx.fillStyle = "#854d0e";
         pCtx.beginPath();
-        pCtx.ellipse(368 + jitter, 158, 42, 15, 0.1, 0, Math.PI * 2);
+        pCtx.ellipse(368 + jitter, 148, 42, 15, 0.1, 0, 0, Math.PI * 2);
         pCtx.fill();
 
-        // Shorebreak at bottom
-        pCtx.fillStyle = "rgba(248, 250, 252, 0.90)";
-        pCtx.fillRect(0, 240 + jitter, W, 24);
+        pCtx.fillStyle = "rgba(248, 250, 252, 0.92)";
+        pCtx.fillRect(0, 228 + jitter, W, 28);
       } else {
-        // Silty Offshore-to-Inshore Blowout
-        for (let row = 92; row < 270; row += 20) {
+        for (let row = 86; row < 268; row += 19) {
           pCtx.fillStyle = "rgba(241, 245, 249, 0.85)";
           pCtx.fillRect(0, row + ((f * 4 + row) % 10) - 5, W, 13);
         }
@@ -1009,6 +1008,7 @@
   const API = {
     GRID_W,
     GRID_H,
+    drawCoverToCanvas,
     analyzeFrameStack,
     renderAnnotatedCanvas,
     generateDemoScene

@@ -1,16 +1,16 @@
 // Service worker providing network-first fresh updates when online + instant
 // cached shell fallback when offline on remote Melbourne Beach walkovers.
-const CACHE_NAME = "troughline-melbeach-v5";
+const CACHE_NAME = "troughline-melbeach-v6";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css",
-  "./data.js",
-  "./engine.js",
-  "./rig_svg.js",
-  "./scanner.js",
-  "./app.js",
-  "./manifest.json"
+  "./styles.css?v=6",
+  "./data.js?v=6",
+  "./engine.js?v=6",
+  "./rig_svg.js?v=6",
+  "./scanner.js?v=6",
+  "./app.js?v=6",
+  "./manifest.json?v=6"
 ];
 
 self.addEventListener("install", (event) => {

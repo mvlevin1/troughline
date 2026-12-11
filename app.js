@@ -53,6 +53,7 @@
     cameraActive: false,
     scanningBurst: false,
     scanVantage: "SAND", // SAND (eye-level ~5.5ft) | ELEVATED (walkover / pier ~14+ft)
+    shoreMaskPct: 42, // Bottom % masked out for shorebreak & body shadow
     scanOverlayMode: "HUD", // HUD | HEATMAP | RAW
     lastScanFrames: null,
     lastScanSourceCanvas: null,
@@ -1543,10 +1544,12 @@
       if (progEl) {
         progEl.textContent = `🌊 Reading wave sets… ${Math.round(((i + 1) / totalFrames) * 100)}%`;
       }
-      sCtx.drawImage(vid, 0, 0, SCAN.GRID_W, SCAN.GRID_H);
+      // Exact center-crop (`object-fit: cover`) so portrait iPhone video never pulls
+      // off-screen feet, wet sand, or shadows from below the 4:3 viewfinder!
+      SCAN.drawCoverToCanvas(vid, small);
       frames.push(new Uint8ClampedArray(sCtx.getImageData(0, 0, SCAN.GRID_W, SCAN.GRID_H).data));
       if (i === Math.floor(totalFrames / 2)) {
-        hCtx.drawImage(vid, 0, 0, 480, 360);
+        SCAN.drawCoverToCanvas(vid, hiRes);
       }
       if (i < totalFrames - 1) {
         await new Promise((r) => setTimeout(r, 250));
@@ -1561,6 +1564,7 @@
       state.lastScanSourceCanvas = hiRes;
       state.lastScanResult = SCAN.analyzeFrameStack(frames, {
         vantage: state.scanVantage,
+        shoreMaskPct: state.shoreMaskPct,
         spot: getActiveSpot(),
         species: getActiveSpecies()
       });
@@ -1578,13 +1582,13 @@
       const hiRes = document.createElement("canvas");
       hiRes.width = 480;
       hiRes.height = 360;
-      hiRes.getContext("2d").drawImage(img, 0, 0, 480, 360);
+      SCAN.drawCoverToCanvas(img, hiRes);
 
       const small = document.createElement("canvas");
       small.width = SCAN.GRID_W;
       small.height = SCAN.GRID_H;
       const sCtx = small.getContext("2d");
-      sCtx.drawImage(img, 0, 0, SCAN.GRID_W, SCAN.GRID_H);
+      SCAN.drawCoverToCanvas(img, small);
       const rgba = new Uint8ClampedArray(sCtx.getImageData(0, 0, SCAN.GRID_W, SCAN.GRID_H).data);
 
       URL.revokeObjectURL(url);
@@ -1592,6 +1596,7 @@
       state.lastScanSourceCanvas = hiRes;
       state.lastScanResult = SCAN.analyzeFrameStack([rgba], {
         vantage: state.scanVantage,
+        shoreMaskPct: state.shoreMaskPct,
         spot: getActiveSpot(),
         species: getActiveSpecies()
       });
@@ -1608,6 +1613,7 @@
     state.lastScanSourceCanvas = previewCanvas;
     state.lastScanResult = SCAN.analyzeFrameStack(frames, {
       vantage: state.scanVantage,
+      shoreMaskPct: state.shoreMaskPct,
       spot: getActiveSpot(),
       species: getActiveSpecies()
     });
@@ -1615,51 +1621,74 @@
     renderAll();
   }
 
+  async function forceHardUpdate() {
+    try {
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch (_) {}
+    window.location.href = `./?v=${Date.now()}`;
+  }
+
   function renderScannerTab(container) {
     const spot = getActiveSpot();
     const species = getActiveSpecies();
     const res = state.lastScanResult;
-    const exclHeightPct = state.scanVantage === "ELEVATED" ? "26%" : "38%";
+    const exclHeightPct = `${state.shoreMaskPct}%`;
 
     container.innerHTML = `
       <section class="card" style="padding:13px;">
         <div class="section-title" style="margin-bottom:6px;">
-          <span>📷 Perspective Spot Scanner v2</span>
-          <span>Target: ${escapeHtml(species.shortName)}</span>
+          <span>📷 Spot Scanner · Build v6</span>
+          <button type="button" id="forceUpdateBtn" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:800;cursor:pointer;">
+            ↻ Force v6 Reload
+          </button>
         </div>
 
-        <div class="subtab-bar" style="grid-template-columns:1fr 1fr;margin-bottom:9px;">
-          <button type="button" class="subtab-btn ${state.scanVantage === "SAND" ? "active" : ""}" data-vantage="SAND">🏖️ Standing on Sand</button>
-          <button type="button" class="subtab-btn ${state.scanVantage === "ELEVATED" ? "active" : ""}" data-vantage="ELEVATED">🪜 Walkover / Pier</button>
+        <div class="subtab-bar" style="grid-template-columns:1fr 1fr;margin-bottom:8px;">
+          <button type="button" class="subtab-btn ${state.scanVantage === "SAND" ? "active" : ""}" data-vantage="SAND">🏖️ On Sand (42% Mask)</button>
+          <button type="button" class="subtab-btn ${state.scanVantage === "ELEVATED" ? "active" : ""}" data-vantage="ELEVATED">🪜 Walkover (28% Mask)</button>
         </div>
 
         <div class="scanner-stage">
           ${state.cameraActive ? `
             <video id="scanVideo" class="scanner-video" playsinline webkit-playsinline muted autoplay></video>
             <div class="scanner-guide-overlay" style="padding:0;">
-              <div class="horizon-guide-line" style="margin:16% 10px 0;">▲ Align ocean/lagoon horizon near here</div>
+              <div class="horizon-guide-line" style="margin:14% 10px 0;">▲ Align distant horizon near this line</div>
               <div id="scanProgressPill" class="scan-progress-pill" hidden>🌊 Reading offshore wave sets…</div>
-              <div style="height:${exclHeightPct};background:rgba(9,25,41,0.56);border-top:1.8px dashed #fbbf24;display:flex;align-items:center;justify-content:center;padding:6px 10px;text-align:center;">
+              <div id="liveMaskBox" style="height:${exclHeightPct};background:rgba(9,25,41,0.72);border-top:2.2px dashed #fbbf24;display:flex;align-items:center;justify-content:center;padding:6px 10px;text-align:center;">
                 <span style="font-size:11px;font-weight:800;color:#fde68a;">
-                  ⬇️ SHOREBREAK &amp; BODY SHADOW AUTO-IGNORED HERE<br/>
-                  <span style="font-weight:600;color:#cbd5e1;">Keep open water (15–90 yds out) in the clear upper window</span>
+                  ⬇️ SHOREBREAK &amp; SHADOWS MASKED OUT (${state.shoreMaskPct}%)<br/>
+                  <span style="font-weight:600;color:#cbd5e1;">Slide bar below to raise yellow line above shorebreak</span>
                 </span>
               </div>
             </div>
           ` : `
             <canvas id="scanResultCanvas" width="480" height="360" class="scanner-canvas"></canvas>
             ${!res ? `
-              <div class="scanner-guide-overlay" style="justify-content:center;align-items:center;text-align:center;background:rgba(9,25,41,0.72);">
+              <div class="scanner-guide-overlay" style="justify-content:center;align-items:center;text-align:center;background:rgba(9,25,41,0.74);">
                 <div style="max-width:295px;color:#e2e8f0;">
                   <div style="font-size:28px;margin-bottom:6px;">🌊 🎯 🪨</div>
-                  <strong style="font-size:15px;color:#fff;">Offshore Trough &amp; Rip-Cut Reader</strong>
+                  <strong style="font-size:15px;color:#fff;">Offshore Trough &amp; Rip-Cut Reader (v6)</strong>
                   <p style="font-size:12px;color:#cbd5e1;margin:6px 0 0;">
-                    Automatically masks out ankle-deep shorebreak wash &amp; your own shadow at the bottom so it only scores real fishable water 15–100 yards out.
+                    Center-crops camera accurately and masks out the bottom ${state.shoreMaskPct}% shorebreak &amp; body shadow so only offshore water (20–90 yds) is scored.
                   </p>
                 </div>
               </div>
             ` : ""}
           `}
+        </div>
+
+        <div style="margin:9px 2px 4px;display:flex;align-items:center;gap:10px;">
+          <label for="shoreMaskSlider" style="font-size:11.5px;font-weight:800;color:var(--text);white-space:nowrap;">
+            Shore/Shadow Mask: <span id="shoreMaskVal">${state.shoreMaskPct}%</span>
+          </label>
+          <input id="shoreMaskSlider" type="range" min="20" max="66" step="2" value="${state.shoreMaskPct}" style="flex:1;accent-color:#d97706;" />
         </div>
 
         ${!state.cameraActive && res ? `
@@ -1780,9 +1809,11 @@
     container.querySelectorAll("[data-vantage]").forEach((btn) => {
       btn.onclick = () => {
         state.scanVantage = btn.dataset.vantage;
+        state.shoreMaskPct = state.scanVantage === "ELEVATED" ? 28 : 42;
         if (state.lastScanFrames && state.lastScanFrames.length > 0) {
           state.lastScanResult = SCAN.analyzeFrameStack(state.lastScanFrames, {
             vantage: state.scanVantage,
+            shoreMaskPct: state.shoreMaskPct,
             spot: getActiveSpot(),
             species: getActiveSpecies()
           });
@@ -1790,6 +1821,36 @@
         renderAll();
       };
     });
+
+    const forceBtn = document.getElementById("forceUpdateBtn");
+    if (forceBtn) forceBtn.onclick = forceHardUpdate;
+
+    const maskSlider = document.getElementById("shoreMaskSlider");
+    if (maskSlider) {
+      maskSlider.oninput = () => {
+        state.shoreMaskPct = Number(maskSlider.value);
+        const lbl = document.getElementById("shoreMaskVal");
+        if (lbl) lbl.textContent = `${state.shoreMaskPct}%`;
+        const liveBox = document.getElementById("liveMaskBox");
+        if (liveBox) {
+          liveBox.style.height = `${state.shoreMaskPct}%`;
+        } else if (state.lastScanFrames && state.lastScanFrames.length > 0) {
+          state.lastScanResult = SCAN.analyzeFrameStack(state.lastScanFrames, {
+            vantage: state.scanVantage,
+            shoreMaskPct: state.shoreMaskPct,
+            spot: getActiveSpot(),
+            species: getActiveSpecies()
+          });
+          const c = document.getElementById("scanResultCanvas");
+          if (c && state.lastScanSourceCanvas) {
+            SCAN.renderAnnotatedCanvas(c, state.lastScanSourceCanvas, state.lastScanResult, state.scanOverlayMode);
+          }
+        }
+      };
+      maskSlider.onchange = () => {
+        if (!state.cameraActive) renderAll();
+      };
+    }
 
     container.querySelectorAll("[data-demoscan]").forEach((btn) => {
       btn.onclick = () => runDemoScan(btn.dataset.demoscan);

@@ -11,6 +11,19 @@
   const SVG = window.TROUGHLINES_SVG;
   const SCAN = window.TROUGHLINES_SCANNER;
 
+  // Self-heal if an older iOS Service Worker served stale index.html missing scanner.js!
+  if (!DATA || !ENG || !SVG || !SCAN || !document.getElementById("headerCatchBtn")) {
+    if (typeof sessionStorage !== "undefined" && !sessionStorage.getItem("tl_app_healed_v7")) {
+      sessionStorage.setItem("tl_app_healed_v7", "1");
+      const p = ("serviceWorker" in navigator)
+        ? navigator.serviceWorker.getRegistrations().then((rs) => Promise.all(rs.map((r) => r.unregister())))
+        : Promise.resolve();
+      p.then(() => ("caches" in window ? caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))) : null))
+       .finally(() => window.location.replace("./?v=7"));
+      return;
+    }
+  }
+
   const STORAGE_KEYS = {
     spotId: "tl_spot_id",
     speciesId: "tl_species_id",
@@ -276,7 +289,12 @@
       state.lastSyncAt = new Date();
       state.loadingLive = false;
       persistLiveCache();
-      renderAll();
+      if (state.cameraActive) {
+        renderHeader();
+        renderSpeciesStrip();
+      } else {
+        renderAll();
+      }
 
       // Stage 2: Non-blocking background sync for remaining water-body stations
       const bgIds = ["ocean_ave_melbeach", "sebastian_north_jetty", "melbeach_pier_irl"]
@@ -1644,9 +1662,9 @@
     container.innerHTML = `
       <section class="card" style="padding:13px;">
         <div class="section-title" style="margin-bottom:6px;">
-          <span>📷 Spot Scanner · Build v6</span>
+          <span>📷 Spot Scanner · Build v7</span>
           <button type="button" id="forceUpdateBtn" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:800;cursor:pointer;">
-            ↻ Force v6 Reload
+            ↻ Force Reload
           </button>
         </div>
 
@@ -1709,9 +1727,9 @@
             <button type="button" class="btn btn-primary" id="startCamBtn" style="padding:11px;">
               🎥 Live Camera Scan
             </button>
-            <label class="btn btn-outline" style="text-align:center;padding:11px;display:inline-block;">
+            <label class="btn btn-outline" style="text-align:center;padding:11px;display:inline-block;position:relative;overflow:hidden;">
               📸 Snap / Pick Photo
-              <input type="file" id="scanPhotoInput" accept="image/*" style="display:none;" />
+              <input type="file" id="scanPhotoInput" accept="image/*" style="position:absolute;inset:0;opacity:0;cursor:pointer;" />
             </label>
           `}
         </div>
@@ -1903,14 +1921,19 @@
     else if (state.tab === "tackle") renderTackleTab(main);
   }
 
-  // Global Event Wiring
-  document.getElementById("spotPickerBtn").onclick = openSpotPickerModal;
-  document.getElementById("gpsNearestBtn").onclick = snapToNearestSpotGps;
-  document.getElementById("headerCatchBtn").onclick = openCatchModal;
-  document.getElementById("simModalBtn").onclick = openSimModal;
-  document.getElementById("modalBackdrop").onclick = (e) => {
-    if (e.target.id === "modalBackdrop") closeModal();
+  // Global Event Wiring (null-safe against any partial/cached DOM)
+  const bindClick = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = fn;
   };
+  bindClick("spotPickerBtn", openSpotPickerModal);
+  bindClick("gpsNearestBtn", snapToNearestSpotGps);
+  bindClick("headerCatchBtn", openCatchModal);
+  bindClick("openCatchModalBtn", openCatchModal);
+  bindClick("simModalBtn", openSimModal);
+  bindClick("modalBackdrop", (e) => {
+    if (e.target.id === "modalBackdrop") closeModal();
+  });
 
   document.querySelectorAll(".nav-item[data-tab]").forEach((btn) => {
     btn.onclick = () => {
@@ -1924,15 +1947,8 @@
   });
 
   if ("serviceWorker" in navigator) {
-    let refreshingSw = false;
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!refreshingSw) {
-        refreshingSw = true;
-        window.location.reload();
-      }
-    });
     navigator.serviceWorker
-      .register("./sw.js")
+      .register("./sw.js?v=7")
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

@@ -1,16 +1,19 @@
-// Service worker providing network-first fresh updates when online + instant
-// cached shell fallback when offline on remote Melbourne Beach walkovers.
-const CACHE_NAME = "troughline-melbeach-v6";
+// Bulletproof Service Worker (v7):
+// - Never intercepts cross-origin NOAA / Open-Meteo / NWS API calls
+// - Network-first for app shell so updates arrive immediately when online
+// - Uses { ignoreSearch: true } and guaranteed Response fallback so iOS Safari
+//   never hits an undefined Response network error.
+const CACHE_NAME = "troughline-melbeach-v7";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=6",
-  "./data.js?v=6",
-  "./engine.js?v=6",
-  "./rig_svg.js?v=6",
-  "./scanner.js?v=6",
-  "./app.js?v=6",
-  "./manifest.json?v=6"
+  "./styles.css",
+  "./data.js",
+  "./engine.js",
+  "./rig_svg.js",
+  "./scanner.js",
+  "./app.js",
+  "./manifest.json"
 ];
 
 self.addEventListener("install", (event) => {
@@ -26,52 +29,37 @@ self.addEventListener("activate", (event) => {
       Promise.all(
         keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
       )
-    )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) {
-    event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request))
-    );
-    return;
-  }
 
-  // Network-first (2.5s timeout) so code updates appear on first open, falling back to cache offline.
+  // Let cross-origin live telemetry APIs go straight through browser fetch()
+  if (url.origin !== self.location.origin) return;
+
   event.respondWith(
-    new Promise((resolve) => {
-      let settled = false;
-      const timer = setTimeout(() => {
-        if (!settled) {
-          caches.match(event.request).then((cached) => {
-            if (cached && !settled) {
-              settled = true;
-              resolve(cached);
-            }
-          });
+    (async () => {
+      try {
+        const netRes = await fetch(event.request);
+        if (netRes && netRes.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          cache.put(event.request, netRes.clone());
         }
-      }, 2500);
-
-      fetch(event.request)
-        .then((res) => {
-          clearTimeout(timer);
-          if (!settled) {
-            settled = true;
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
-            resolve(res);
-          }
-        })
-        .catch(() => {
-          clearTimeout(timer);
-          if (!settled) {
-            settled = true;
-            resolve(caches.match(event.request));
-          }
+        return netRes;
+      } catch (_) {
+        const cached =
+          (await caches.match(event.request)) ||
+          (await caches.match(event.request, { ignoreSearch: true })) ||
+          (event.request.mode === "navigate" ? await caches.match("./index.html", { ignoreSearch: true }) : null);
+        if (cached) return cached;
+        return new Response("Offline — please reconnect once to cache TroughLine.", {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8" }
         });
-    })
+      }
+    })()
   );
 });

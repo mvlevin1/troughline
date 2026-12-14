@@ -21,11 +21,12 @@
     return Math.max(lo, Math.min(hi, v));
   }
 
-  // Matches CSS `object-fit: cover` pixel-for-pixel so portrait iPhone video
-  // NEVER sneaks off-screen feet/shadows/shorebreak into the analysis canvas!
+  // Matches CSS `object-fit: cover` pixel-for-pixel AND avoids iOS Safari's
+  // 9-arg EXIF orientation crop bug on <img> elements by normalizing via 4-arg drawImage first.
   function drawCoverToCanvas(source, destCanvas) {
-    const srcW = source.videoWidth || source.naturalWidth || source.width;
-    const srcH = source.videoHeight || source.naturalHeight || source.height;
+    let drawSrc = source;
+    let srcW = source.videoWidth || source.naturalWidth || source.width;
+    let srcH = source.videoHeight || source.naturalHeight || source.height;
     const dstW = destCanvas.width;
     const dstH = destCanvas.height;
     const ctx = destCanvas.getContext("2d", { willReadFrequently: true });
@@ -33,6 +34,18 @@
       ctx.drawImage(source, 0, 0, dstW, dstH);
       return;
     }
+
+    if (source.tagName === "IMG" && typeof document !== "undefined") {
+      const scale = Math.min(1, 960 / Math.max(srcW, srcH));
+      const norm = document.createElement("canvas");
+      norm.width = Math.max(1, Math.round(srcW * scale));
+      norm.height = Math.max(1, Math.round(srcH * scale));
+      norm.getContext("2d").drawImage(source, 0, 0, norm.width, norm.height);
+      drawSrc = norm;
+      srcW = norm.width;
+      srcH = norm.height;
+    }
+
     const srcAspect = srcW / srcH;
     const dstAspect = dstW / dstH;
     let sx = 0, sy = 0, sw = srcW, sh = srcH;
@@ -43,7 +56,7 @@
       sh = srcW / dstAspect;
       sy = (srcH - sh) / 2;
     }
-    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, dstW, dstH);
+    ctx.drawImage(drawSrc, sx, sy, sw, sh, 0, 0, dstW, dstH);
   }
 
   function rgbToHsvLum(r, g, b) {
@@ -184,9 +197,13 @@
         const r = rMean[i], b = bMean[i];
         fAcc += foamMean[i];
 
-        const coolWater = h >= 135 && h <= 252 && l > 0.10 && l < 0.90;
+        const s = satMean[i];
+        // Space Coast water: sea-green / emerald / cyan / blue (82..256°), aerated white foam,
+        // or overcast silver-grey sky-reflecting water (`s < 0.16` with neutral R/B balance)
+        const coolWater = h >= 82 && h <= 256 && l > 0.10 && l < 0.90 && b >= r * 0.72;
+        const overcastWater = s < 0.16 && l >= 0.20 && l <= 0.86 && Math.abs(r - b) < 22;
         const foamPixel = foamMean[i] > 0.40;
-        if (coolWater || foamPixel) wAcc += 1;
+        if (coolWater || overcastWater || foamPixel) wAcc += 1;
 
         const litSand = h >= 12 && h <= 58 && r > b * 1.12 && l > 0.24 && foamMean[i] < 0.35;
         if (litSand) sAcc += 1;
@@ -283,21 +300,20 @@
       Math.round(GRID_H * (1 - minBottomMaskPct / 100))
     );
 
-    // Bottom-Up Shorebreak Climb: if crashing shorebreak whitewater extends ABOVE
-    // `swashStartY` in the lower half of the ocean view, climb UP past the entire
-    // shorebreak foam apron until we reach calmer deeper water (`rowFoam < 0.24`)!
-    const maxClimbTop = horizonY + Math.round((swashStartY - horizonY) * 0.52);
+    // Bottom-Up Shorebreak Climb: always preserve at least 18 rows of offshore water
+    // below `horizonY` so normal beach horizon framing never collapses the window!
+    const maxClimbTop = Math.max(horizonY + 18, horizonY + Math.round((swashStartY - horizonY) * 0.52));
     let yScan = Math.min(GRID_H - 4, swashStartY + 8);
-    // Find if there's an active shorebreak roller near the cutoff boundary
     let inShorebreakApron = false;
-    for (let y = yScan; y >= Math.max(maxClimbTop, swashStartY - 12); y--) {
-      if (rowFoamRaw[y] >= 0.30) {
-        inShorebreakApron = true;
-        swashStartY = Math.min(swashStartY, y - 3);
-      } else if (inShorebreakApron && rowFoamRaw[y] < 0.20) {
-        // Reached the clean green water just BEYOND the shorebreak!
-        swashStartY = Math.min(swashStartY, y);
-        break;
+    if (swashStartY > maxClimbTop) {
+      for (let y = yScan; y >= Math.max(maxClimbTop, swashStartY - 12); y--) {
+        if (rowFoamRaw[y] >= 0.30) {
+          inShorebreakApron = true;
+          swashStartY = Math.max(maxClimbTop, Math.min(swashStartY, y - 3));
+        } else if (inShorebreakApron && rowFoamRaw[y] < 0.20) {
+          swashStartY = Math.max(maxClimbTop, Math.min(swashStartY, y));
+          break;
+        }
       }
     }
 
@@ -910,8 +926,12 @@
     const tw = ctx.measureText(text).width;
     ctx.fillStyle = bgColor;
     ctx.beginPath();
-    ctx.roundRect(x, y - 12, tw + padX * 2, 17, 6);
-    ctx.fill();
+    if (typeof ctx.roundRect === "function") {
+      ctx.roundRect(x, y - 12, tw + padX * 2, 17, 6);
+      ctx.fill();
+    } else {
+      ctx.fillRect(x, y - 12, tw + padX * 2, 17);
+    }
     ctx.fillStyle = "#ffffff";
     ctx.fillText(text, x + padX, y);
     ctx.restore();

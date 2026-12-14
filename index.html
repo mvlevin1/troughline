@@ -8,8 +8,35 @@
   <meta name="apple-mobile-web-app-title" content="TroughLine" />
   <meta name="theme-color" content="#0d2235" />
   <title>TroughLine — Melbourne Beach &amp; Space Coast Fishing</title>
-  <link rel="manifest" href="./manifest.json?v=6" />
-  <link rel="stylesheet" href="./styles.css?v=6" />
+  <link rel="manifest" href="./manifest.json?v=7" />
+  <link rel="stylesheet" href="./styles.css?v=7" />
+  <script>
+    // Self-healing watchdog: if a stale iOS Service Worker ever serves mismatched
+    // cached files leaving #mainView blank, purge old caches/SW and reload once.
+    window.addEventListener("DOMContentLoaded", function () {
+      setTimeout(function () {
+        var mv = document.getElementById("mainView");
+        if (mv && !mv.innerHTML.trim() && !sessionStorage.getItem("tl_healed_v7")) {
+          sessionStorage.setItem("tl_healed_v7", "1");
+          var p = Promise.resolve();
+          if ("serviceWorker" in navigator) {
+            p = navigator.serviceWorker.getRegistrations().then(function (regs) {
+              return Promise.all(regs.map(function (r) { return r.unregister(); }));
+            });
+          }
+          p.then(function () {
+            if ("caches" in window) {
+              return caches.keys().then(function (ks) {
+                return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+              });
+            }
+          }).finally(function () {
+            window.location.replace("./?v=7");
+          });
+        }
+      }, 1800);
+    });
+  </script>
 </head>
 <body>
   <div class="app-shell">
@@ -65,10 +92,10 @@
     <div id="modalSheet" class="modal-sheet"></div>
   </div>
 
-  <script src="./data.js?v=6"></script>
-  <script src="./engine.js?v=6"></script>
-  <script src="./rig_svg.js?v=6"></script>
-  <script src="./scanner.js?v=6"></script>
-  <script src="./app.js?v=6"></script>
+  <script src="./data.js?v=7"></script>
+  <script src="./engine.js?v=7"></script>
+  <script src="./rig_svg.js?v=7"></script>
+  <script src="./scanner.js?v=7"></script>
+  <script src="./app.js?v=7"></script>
 </body>
 </html>

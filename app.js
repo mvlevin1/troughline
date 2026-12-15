@@ -45,6 +45,7 @@
     "hook_kahle_circle",
     "lure_goofy_jigs",
     "lure_soft_plastics",
+    "bait_scent_strips",
     "tool_sand_flea_rake"
   ];
 
@@ -1041,6 +1042,10 @@
               <div style="font-size:11px;font-weight:800;color:var(--muted);">UPPER DROPPER FLOAT + BEAD</div>
               <div style="font-weight:800;font-size:13.5px;">${escapeHtml(wc.topFloat.name)}</div>
               <div style="font-size:12px;color:var(--muted);">+ ${escapeHtml(wc.topBead.name)} · ${escapeHtml(wc.topFloat.shape)}</div>
+              <div class="amz-link-row">
+                <a href="${escapeHtml(wc.topFloat.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 Float ↗</a>
+                <a href="${escapeHtml(wc.topBead.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 Bead ↗</a>
+              </div>
             </div>
             <div class="swatch-hardware">
               <span class="bead-dot" style="background:${wc.topBead.hex};" title="Top Bead"></span>
@@ -1054,6 +1059,10 @@
               <div style="font-size:11px;font-weight:800;color:var(--muted);">LOWER DROPPER FLOAT + BEAD</div>
               <div style="font-weight:800;font-size:13.5px;">${escapeHtml(wc.bottomFloat.name)}</div>
               <div style="font-size:12px;color:var(--muted);">+ ${escapeHtml(wc.bottomBead.name)} · ${escapeHtml(wc.bottomFloat.shape)}</div>
+              <div class="amz-link-row">
+                <a href="${escapeHtml(wc.bottomFloat.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 Float ↗</a>
+                <a href="${escapeHtml(wc.bottomBead.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 Bead ↗</a>
+              </div>
             </div>
             <div class="swatch-hardware">
               <span class="bead-dot" style="background:${wc.bottomBead.hex};" title="Bottom Bead"></span>
@@ -1062,10 +1071,16 @@
             </div>
           </div>
 
-          <div style="background:#f8fafc;border:1px solid var(--border);border-radius:11px;padding:9px 11px;font-size:12px;margin-top:6px;">
-            <div><strong>🍬 Matched Fishbites Color:</strong> ${escapeHtml(wc.fishbitesMatch)}</div>
-            <div style="margin-top:4px;"><strong>🪝 Jig / Soft-Plastic Color:</strong> ${escapeHtml(wc.jigLureMatch)}</div>
-            <div style="margin-top:6px;color:var(--muted);">${escapeHtml(wc.whyOptics)}</div>
+          <div style="background:#f8fafc;border:1px solid var(--border);border-radius:11px;padding:10px 11px;font-size:12px;margin-top:6px;">
+            <div><strong>🍬 FishGum Match:</strong> ${escapeHtml(wc.fishGumMatch)}</div>
+            <div style="margin-top:4px;"><strong>🎗️ Fishbites Match:</strong> ${escapeHtml(wc.fishbitesMatch)}</div>
+            <div style="margin-top:4px;"><strong>🪝 Jig / Lure Color:</strong> ${escapeHtml(wc.jigLureMatch)}</div>
+            <div class="amz-link-row" style="margin-top:8px;">
+              <a href="${escapeHtml(wc.kitAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 ${escapeHtml(wc.kitAmazonLabel)} ↗</a>
+              <a href="${escapeHtml(wc.fishGumAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 FishGum ↗</a>
+              <a href="${escapeHtml(wc.fishbitesAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 Fishbites ↗</a>
+            </div>
+            <div style="margin-top:7px;color:var(--muted);">${escapeHtml(wc.whyOptics)}</div>
           </div>
         </section>
 
@@ -1197,6 +1212,9 @@
     ["floatColorHeroChip", "openFloatColorModalRow", "openFloatColorModalRow2"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.onclick = () => openFloatColorModal(wc, wcInfo);
+    });
+    container.querySelectorAll(".stop-prop").forEach((a) => {
+      a.onclick = (ev) => ev.stopPropagation();
     });
     container.querySelectorAll("[data-locker-id]").forEach((cb) => {
       cb.onchange = () => {
@@ -1331,9 +1349,22 @@
         <strong>💡 Float Shape &amp; Rigging Tip:</strong><br/>
         ${escapeHtml(wc.floatShapeTip)}
       </div>
-      <div style="background:#f8fafc;border:1px solid var(--border);border-radius:11px;padding:10px 12px;font-size:12.5px;">
-        <div><strong>🍬 Fishbites Strip Match:</strong> ${escapeHtml(wc.fishbitesMatch)}</div>
+      <div style="background:#f8fafc;border:1px solid var(--border);border-radius:11px;padding:10px 12px;font-size:12.5px;margin-bottom:10px;">
+        <div><strong>🍬 FishGum Match:</strong> ${escapeHtml(wc.fishGumMatch)}</div>
+        <div style="margin-top:5px;"><strong>🎗️ Fishbites Match:</strong> ${escapeHtml(wc.fishbitesMatch)}</div>
         <div style="margin-top:5px;"><strong>🪝 Jig / Soft-Plastic Match:</strong> ${escapeHtml(wc.jigLureMatch)}</div>
+      </div>
+      <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:11px;padding:10px 12px;font-size:12px;">
+        <strong style="color:#92400e;">🛒 Quick Amazon Links for This Water Color:</strong>
+        <div class="amz-link-row" style="margin-top:7px;">
+          <a href="${escapeHtml(wc.kitAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 ${escapeHtml(wc.kitAmazonLabel)} ↗</a>
+          <a href="${escapeHtml(wc.topFloat.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 Upper Float ↗</a>
+          <a href="${escapeHtml(wc.topBead.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 Upper Bead ↗</a>
+          <a href="${escapeHtml(wc.bottomFloat.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 Lower Float ↗</a>
+          <a href="${escapeHtml(wc.bottomBead.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 Lower Bead ↗</a>
+          <a href="${escapeHtml(wc.fishGumAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 FishGum ↗</a>
+          <a href="${escapeHtml(wc.fishbitesAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 Fishbites ↗</a>
+        </div>
       </div>
     `);
   }
@@ -2049,7 +2080,7 @@
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker
-      .register("./sw.js?v=8")
+      .register("./sw.js?v=9")
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

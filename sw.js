@@ -3,7 +3,7 @@
 // - Network-first for app shell so updates arrive immediately when online
 // - Uses { ignoreSearch: true } and guaranteed Response fallback so iOS Safari
 //   never hits an undefined Response network error.
-const CACHE_NAME = "troughline-melbeach-v8";
+const CACHE_NAME = "troughline-melbeach-v9";
 const SHELL_ASSETS = [
   "./",
   "./index.html",

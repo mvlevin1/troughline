@@ -334,7 +334,7 @@ window.TROUGHLINES_DATA = (() => {
       primaryRigId: "pompano_2drop",
       snagSafeRigId: "snag_safe_goofy",
       irlRigId: "snag_safe_goofy",
-      topBaits: ["sand_flea", "shrimp_fishbites", "peeled_shrimp"],
+      topBaits: ["sand_flea", "fish_gum", "shrimp_fishbites", "peeled_shrimp"],
       recommendedHookIds: ["circle_1_0", "kahle_1", "goofy_jig_3_8"]
     },
     {
@@ -470,7 +470,7 @@ window.TROUGHLINES_DATA = (() => {
       primaryRigId: "pompano_2drop",
       snagSafeRigId: "sheepshead_knocker",
       irlRigId: "sheepshead_knocker",
-      topBaits: ["peeled_shrimp", "sand_flea", "fiddler_crab"],
+      topBaits: ["peeled_shrimp", "sand_flea", "fish_gum", "fiddler_crab"],
       recommendedHookIds: ["circle_1_0", "inline_circle_4_0"]
     },
     {
@@ -497,7 +497,7 @@ window.TROUGHLINES_DATA = (() => {
       primaryRigId: "pompano_2drop",
       snagSafeRigId: "snag_safe_goofy",
       irlRigId: "sheepshead_knocker",
-      topBaits: ["shrimp_fishbites", "sand_flea", "peeled_shrimp"],
+      topBaits: ["shrimp_fishbites", "fish_gum", "sand_flea", "peeled_shrimp"],
       recommendedHookIds: ["circle_1_0", "kahle_1"]
     },
     {
@@ -615,16 +615,30 @@ window.TROUGHLINES_DATA = (() => {
       proTip: "Never push the hook top-down through the hard shell first — it cracks the carapace and washes off on your first 60-yard cast.",
       svgType: "bait_sand_flea"
     },
+    fish_gum: {
+      id: "fish_gum",
+      name: "FishGum & Fishbites Scent Strips",
+      tag: "Real Crustacean Puree (FishGum) + Mesh Strips (Fishbites)",
+      whereToGet: "Whitey's Bait & Tackle on A1A in Melbourne Beach, local surf shops, or Amazon (FishGum Pomp Candy / Fleasicle / Fleaclipse + Fishbites E-Z Flea & Shrimp).",
+      riggingSteps: [
+        "FISHGUM (Fold & Double-Hook): Cut a 3/8\" × 3/4\" strip of FishGum, fold it in half into a plump 'pillow', and pierce through both layers of cotton mesh so it won't spin in the current.",
+        "FISHBITES (Pennant or Collar): Cut a 1/2\" triangle pennant and hook once near the wide end — choose 'Fast Acting' (red bag) below 65°F winter cold snaps, or 'Longer Lasting' (blue bag) in 68°F+ surf.",
+        "COCKTAIL LOCK: Slide a small 1/4\" square of FishGum or Fishbites onto the point AFTER hooking a live sand flea or fresh shrimp to lock natural bait through 70-yard casts!",
+        "CRITICAL CIRCLE HOOK RULE: Push the strip down onto the bend/shank so the turned-in circle hook gap & point stay 100% unobstructed."
+      ],
+      proTip: "FishGum combines real shrimp, crab, clam & sand flea puree — keep the zip-pouch in the shade or top of your cooler so direct Florida sun doesn't soften the gel!",
+      svgType: "bait_fish_gum"
+    },
     shrimp_fishbites: {
       id: "shrimp_fishbites",
-      name: "Fresh Peeled Shrimp + Fishbites Strip",
-      tag: "High-Scent Trough Producer",
-      whereToGet: "Fresh table/bait shrimp (never grey refrozen mush!) + Pink/Orange Clam or Sand Flea Fishbites.",
+      name: "Fresh Peeled Shrimp + FishGum / Fishbites",
+      tag: "High-Scent Trough Cocktail",
+      whereToGet: "Fresh table/bait shrimp (never grey refrozen mush!) tipped with FishGum (Pomp Candy / Fleasicle) or Fishbites.",
       riggingSteps: [
         "Peel the shell off fresh dead shrimp and cut into thumbnail-sized (3/4\") chunks — pompano and whiting have small mouths!",
         "Thread the shrimp chunk straight onto the 1/0 circle hook shank leaving the gap & point wide open.",
-        "Cut a 1/2\" × 3/8\" pennant of Pink/Chartreuse Fishbites and impale it once right behind the barb as a 'bait stopper'.",
-        "Even if pickers strip the shrimp in 3 minutes, the Fishbites stays fishing in the wash."
+        "Cut a 3/8\" square of FishGum or pennant of Fishbites (matched to today's water color!) and impale it right behind the barb as a scent-and-bait stopper.",
+        "Even if pickers strip the shrimp in 3 minutes, the FishGum / Fishbites keeps fishing in the trough."
       ],
       proTip: "Lightly salt leftover fresh peeled shrimp in kosher salt on ice — toughens the meat 3x so it survives long casts.",
       svgType: "bait_shrimp_fishbites"
@@ -887,6 +901,7 @@ window.TROUGHLINES_DATA = (() => {
     { id: "lure_goofy_jigs", group: "Lures & Corks", name: "Pink/Yellow 'Goofy' Pompano Jigs (3/8 oz)", sub: "Snag-safe coquina reef & spoil-island pompano jigging" },
     { id: "lure_soft_plastics", group: "Lures & Corks", name: "3\"–4\" Paddle Tails & Weedless Hooks", sub: "DOA CAL / Z-Man swimbaits for IRL & surf snook" },
     { id: "float_popping_cork", group: "Lures & Corks", name: "Cupped Clacker Popping Corks", sub: "Melbourne Beach Pier & Honest John's grass flats" },
+    { id: "bait_scent_strips", group: "Beach Tools", name: "FishGum & Fishbites Scent Strips", sub: "Pomp Candy, Fleasicle, Atomic Yabby & E-Z Shrimp/Flea" },
     { id: "tool_sand_flea_rake", group: "Beach Tools", name: "Sand Flea Rake + Bait Bucket", sub: "Dig fresh mole crabs right in the Melbourne Beach wash" }
   ];
 
@@ -921,7 +936,7 @@ window.TROUGHLINES_DATA = (() => {
     }
   ];
 
-  // Space Coast Underwater Optics: Float, Bead, Fishbites & Lure Color Profiles by Water Color
+  // Space Coast Underwater Optics: Float, Bead, FishGum, Fishbites & Lure Color Profiles + Amazon Links
   const WATER_COLORS = {
     gin_clear: {
       id: "gin_clear",
@@ -929,14 +944,39 @@ window.TROUGHLINES_DATA = (() => {
       title: "Gin-Clear / Calm Blue-Green Water",
       waterSwatch: "#0891b2",
       visRange: "5–10+ ft visibility",
-      topFloat: { name: "Coral / Natural Sand-Flea Orange", hex: "#fb923c", hex2: "#fed7aa", shape: "Slim Bullet Float" },
-      topBead: { name: "6mm Clear / Pearl Glass Bead", hex: "#f8fafc" },
-      bottomFloat: { name: "Soft Watermelon Pink", hex: "#f472b6", hex2: "#fbcfe8", shape: "Slim Bullet Float" },
-      bottomBead: { name: "6mm Coral Faceted Bead", hex: "#fb7185" },
+      topFloat: {
+        name: "Coral / Natural Sand-Flea Orange",
+        hex: "#fb923c",
+        hex2: "#fed7aa",
+        shape: "Slim Bullet Float",
+        amazonUrl: "https://www.amazon.com/dp/B0C5Q9ZFSC"
+      },
+      topBead: {
+        name: "6mm Clear / Pearl Glass Bead",
+        hex: "#f8fafc",
+        amazonUrl: "https://www.amazon.com/s?k=6mm+clear+pearl+faceted+fishing+beads+pompano"
+      },
+      bottomFloat: {
+        name: "Soft Watermelon Pink",
+        hex: "#f472b6",
+        hex2: "#fbcfe8",
+        shape: "Slim Bullet Float",
+        amazonUrl: "https://www.amazon.com/dp/B0C5Q9ZFSC"
+      },
+      bottomBead: {
+        name: "6mm Coral / Pink Faceted Bead",
+        hex: "#fb7185",
+        amazonUrl: "https://www.amazon.com/s?k=6mm+pink+coral+faceted+fishing+beads+pompano"
+      },
+      kitAmazonUrl: "https://www.amazon.com/dp/B0DLKMM5P4",
+      kitAmazonLabel: "165pc Bullet/Cigar Float & Bead Kit",
+      fishGumMatch: "Fleaclipse, Fleasicle (Orange/White) or Pomp-A-Licious",
+      fishGumAmazonUrl: "https://www.amazon.com/dp/B0GRSM7BMN",
       fishbitesMatch: "Flesh/White Crab or Natural Orange Sand Flea",
+      fishbitesAmazonUrl: "https://www.amazon.com/dp/B005Z818DU",
       jigLureMatch: "White/Pink Goofy Jig · Pearl White or Clear-Glitter Paddle Tail",
       floatShapeTip: "Use slim Bullet or Cigar floats + 15–20 lb clear fluoro so wary pompano don't spook in clear surf.",
-      whyOptics: "Full solar spectrum penetrates clear calm water — loud oversized neon floats can spook line-shy pompano and whiting. Natural coral-orange mimics real mole-crab egg clutches while pearl beads flash like tumbling coquina shells."
+      whyOptics: "Full solar spectrum penetrates clear calm water — loud oversized neon floats can spook line-shy pompano and whiting. Natural coral-orange and FishGum 'Fleaclipse / Fleasicle' mimic real mole-crab egg clutches while pearl beads flash like tumbling coquina shells."
     },
     clean_green: {
       id: "clean_green",
@@ -944,14 +984,39 @@ window.TROUGHLINES_DATA = (() => {
       title: "Clean Emerald-Green Atlantic Surf",
       waterSwatch: "#0d9488",
       visRange: "2.5–5 ft visibility",
-      topFloat: { name: "Chartreuse / Yellow ('Lemon-Lime')", hex: "#a3e635", hex2: "#fde047", shape: "Cigar / Pompano Float" },
-      topBead: { name: "6mm Ruby Red Faceted Bead", hex: "#ef4444" },
-      bottomFloat: { name: "Fluorescent Hot Pink", hex: "#ec4899", hex2: "#f9a8d4", shape: "Cigar / Pompano Float" },
-      bottomBead: { name: "6mm Fluorescent Orange Bead", hex: "#f97316" },
+      topFloat: {
+        name: "Chartreuse / Yellow ('Lemon-Lime')",
+        hex: "#a3e635",
+        hex2: "#fde047",
+        shape: "Cigar / Cylindrical Float",
+        amazonUrl: "https://www.amazon.com/dp/B0CWXRPY9N"
+      },
+      topBead: {
+        name: "6mm Ruby Red Faceted Bead",
+        hex: "#ef4444",
+        amazonUrl: "https://www.amazon.com/s?k=6mm+red+faceted+fishing+beads+pompano+rig"
+      },
+      bottomFloat: {
+        name: "Fluorescent Hot Pink",
+        hex: "#ec4899",
+        hex2: "#f9a8d4",
+        shape: "Cigar / Cylindrical Float",
+        amazonUrl: "https://www.amazon.com/dp/B0C5Q9ZFSC"
+      },
+      bottomBead: {
+        name: "6mm Fluorescent Orange Bead",
+        hex: "#f97316",
+        amazonUrl: "https://www.amazon.com/s?k=6mm+fluorescent+orange+fishing+beads+pompano"
+      },
+      kitAmazonUrl: "https://www.amazon.com/dp/B0965728V8",
+      kitAmazonLabel: "300pc Pompano Floats & Beads Box",
+      fishGumMatch: "Pomp Candy (Pink/Yellow) or Fleasicle",
+      fishGumAmazonUrl: "https://www.amazon.com/dp/B0GS3RNDNG",
       fishbitesMatch: "Pink Shrimp (top) + Chartreuse Clam (bottom)",
+      fishbitesAmazonUrl: "https://www.amazon.com/dp/B07C4J1P7Q",
       jigLureMatch: "Banana Yellow / Pink 'Goofy' Jig + White Feather Teaser",
       floatShapeTip: "Stagger colors (Lemon-Lime top, Hot Pink bottom) — let the first two fish tell you today's hot wavelength!",
-      whyOptics: "Green coastal surf peaks in 510–555 nm transmission: Chartreuse/Yellow glows brightest at distance while UV Fluorescent Pink creates sharp close-range contrast against green water."
+      whyOptics: "Green coastal surf peaks in 510–555 nm transmission: Chartreuse/Yellow glows brightest at distance while UV Hot Pink + FishGum 'Pomp Candy' create sharp close-range contrast against green water."
     },
     sandy_chalky: {
       id: "sandy_chalky",
@@ -959,14 +1024,39 @@ window.TROUGHLINES_DATA = (() => {
       title: "Slightly Stained / Chalky Sand & Shell Wash",
       waterSwatch: "#5f8d8b",
       visRange: "1–2.5 ft visibility",
-      topFloat: { name: "Neon Chartreuse", hex: "#84cc16", hex2: "#d9f99d", shape: "Wide Wheel / Round Float" },
-      topBead: { name: "8mm UV Chartreuse / Glow Bead", hex: "#bef264" },
-      bottomFloat: { name: "Blaze Orange / Chartreuse Two-Tone", hex: "#f97316", hex2: "#a3e635", shape: "Wide Wheel / Round Float" },
-      bottomBead: { name: "8mm Bright Red Faceted Bead", hex: "#dc2626" },
-      fishbitesMatch: "Electric Chicken (Pink/Chartreuse) or Blaze Orange",
+      topFloat: {
+        name: "Neon Chartreuse",
+        hex: "#84cc16",
+        hex2: "#d9f99d",
+        shape: "Wide Wheel / Round Float",
+        amazonUrl: "https://www.amazon.com/dp/B0C5Q9ZFSC"
+      },
+      topBead: {
+        name: "8mm UV Chartreuse / Glow Bead",
+        hex: "#bef264",
+        amazonUrl: "https://www.amazon.com/dp/B0CCNVX6RQ"
+      },
+      bottomFloat: {
+        name: "Blaze Orange / Chartreuse Two-Tone",
+        hex: "#f97316",
+        hex2: "#a3e635",
+        shape: "Wide Wheel / Spin Float",
+        amazonUrl: "https://www.amazon.com/dp/B0C5Q9ZFSC"
+      },
+      bottomBead: {
+        name: "8mm Bright Red Faceted Bead",
+        hex: "#dc2626",
+        amazonUrl: "https://www.amazon.com/s?k=8mm+red+faceted+fishing+beads+surf+rig"
+      },
+      kitAmazonUrl: "https://www.amazon.com/dp/B0CCNVX6RQ",
+      kitAmazonLabel: "Dovesun Pompano Floats + Glow Beads Kit",
+      fishGumMatch: "Atomic Yabby or Pomp Smash (Chartreuse/Orange)",
+      fishGumAmazonUrl: "https://www.amazon.com/dp/B0GS3RNDNG",
+      fishbitesMatch: "Chartreuse Shrimp / Electric Chicken",
+      fishbitesAmazonUrl: "https://www.amazon.com/dp/B008SQREHA",
       jigLureMatch: "Solid Chartreuse Goofy Jig or Gold Johnson Sprite Spoon",
-      floatShapeTip: "Step up to wider Wheel/Round floats + 8mm faceted beads to lift bait above tumbling bottom sand and click loudly in the wash.",
-      whyOptics: "Suspended white sand and crushed coquina shell scatter short blue wavelengths into a milky haze. High-saturation Neon Chartreuse and Blaze Orange punch farthest through chalky surf."
+      floatShapeTip: "Step up to wider Wheel/Spin floats + 8mm faceted beads to lift bait above tumbling bottom sand and add vibration in the wash.",
+      whyOptics: "Suspended white sand and crushed coquina shell scatter short blue wavelengths into a milky haze. High-saturation Neon Chartreuse, Blaze Orange, and FishGum 'Atomic Yabby' punch farthest through chalky surf."
     },
     tannic_tea: {
       id: "tannic_tea",
@@ -974,11 +1064,36 @@ window.TROUGHLINES_DATA = (() => {
       title: "Tannic 'Lipton-Tea' Lagoon / Outgoing Plume",
       waterSwatch: "#854d0e",
       visRange: "1.5–3.5 ft amber tint",
-      topFloat: { name: "Metallic Gold / Bright Yellow", hex: "#eab308", hex2: "#fef08a", shape: "Cupped Clacker / Cigar" },
-      topBead: { name: "8mm Amber-Gold / Brass Clacker Bead", hex: "#f59e0b" },
-      bottomFloat: { name: "Hot Chartreuse", hex: "#84cc16", hex2: "#fde047", shape: "Cigar Float" },
-      bottomBead: { name: "6mm Flame Orange Bead", hex: "#ea580c" },
+      topFloat: {
+        name: "Metallic Gold / Bright Yellow",
+        hex: "#eab308",
+        hex2: "#fef08a",
+        shape: "Cupped Clacker / Cigar",
+        amazonUrl: "https://www.amazon.com/s?k=saltwater+clacker+popping+cork+yellow+brass+beads"
+      },
+      topBead: {
+        name: "8mm Amber-Gold / Brass Clacker Bead",
+        hex: "#f59e0b",
+        amazonUrl: "https://www.amazon.com/s?k=brass+clacker+fishing+beads+8mm+gold"
+      },
+      bottomFloat: {
+        name: "Hot Chartreuse",
+        hex: "#84cc16",
+        hex2: "#fde047",
+        shape: "Cigar Float",
+        amazonUrl: "https://www.amazon.com/dp/B0CWXRPY9N"
+      },
+      bottomBead: {
+        name: "6mm Flame Orange Bead",
+        hex: "#ea580c",
+        amazonUrl: "https://www.amazon.com/s?k=6mm+orange+faceted+fishing+beads"
+      },
+      kitAmazonUrl: "https://www.amazon.com/s?k=pompano+floats+and+beads+chartreuse+yellow+kit",
+      kitAmazonLabel: "Yellow/Chartreuse Floats & Clacker Beads",
+      fishGumMatch: "Tequila Sunrise / Atomic Yabby (Yellow-Orange)",
+      fishGumAmazonUrl: "https://www.amazon.com/dp/B0GS3RNDNG",
       fishbitesMatch: "Chartreuse Sand Flea or Yellow Crab",
+      fishbitesAmazonUrl: "https://www.amazon.com/dp/B008SQREHA",
       jigLureMatch: "Gold Flake Shad or Rootbeer / Chartreuse Tail",
       floatShapeTip: "Brass + glass beads clicking under a yellow clacker cork draw IRL redfish and trout from 30 feet away in tea-colored water.",
       whyOptics: "Dissolved mangrove & C-54 canal tannins absorb blue and violet light, shifting ambient underwater light warm amber-red. Gold, Yellow, and Chartreuse reflect the exact warm wavelengths still reaching bottom."
@@ -989,14 +1104,39 @@ window.TROUGHLINES_DATA = (() => {
       title: "Silty Brown Churn or Dawn/Dusk Low Light",
       waterSwatch: "#574c3f",
       visRange: "< 12 in visibility",
-      topFloat: { name: "UV Glow-Lumo / Blaze Orange", hex: "#fb923c", hex2: "#ecfccb", shape: "Rattle / Glow Float" },
-      topBead: { name: "8mm Luminescent Glow Bead", hex: "#d9f99d" },
-      bottomFloat: { name: "Fluorescent Magenta / Black Contrast", hex: "#db2777", hex2: "#1e293b", shape: "Round Float" },
-      bottomBead: { name: "8mm Ruby Glass Bead (Acoustic Click)", hex: "#ef4444" },
-      fishbitesMatch: "Double-Pennant Blaze Orange / Pink (Maximum Scent Trail)",
+      topFloat: {
+        name: "UV Glow-Lumo / Blaze Orange",
+        hex: "#fb923c",
+        hex2: "#ecfccb",
+        shape: "Lumo Glow / Spin Float",
+        amazonUrl: "https://www.amazon.com/dp/B0CCNVX6RQ"
+      },
+      topBead: {
+        name: "8mm Luminescent Glow-in-the-Dark Bead",
+        hex: "#d9f99d",
+        amazonUrl: "https://www.amazon.com/s?k=8mm+glow+in+the+dark+fishing+beads+saltwater"
+      },
+      bottomFloat: {
+        name: "Fluorescent Magenta / Panhandle Punch",
+        hex: "#db2777",
+        hex2: "#1e293b",
+        shape: "Round / Spin Float",
+        amazonUrl: "https://www.amazon.com/dp/B0C5Q9ZFSC"
+      },
+      bottomBead: {
+        name: "8mm Ruby Glass Bead (Acoustic Click)",
+        hex: "#ef4444",
+        amazonUrl: "https://www.amazon.com/s?k=8mm+faceted+glass+fishing+beads+red"
+      },
+      kitAmazonUrl: "https://www.amazon.com/dp/B0CCNVX6RQ",
+      kitAmazonLabel: "Glow Beads + High-Vis Spin Floats Kit",
+      fishGumMatch: "Panhandle Punch (Magenta/Orange) or Thick Folded Fleasicle",
+      fishGumAmazonUrl: "https://www.amazon.com/dp/B0GS3RNDNG",
+      fishbitesMatch: "Double-Pennant Pink/Orange Shrimp (Max Scent)",
+      fishbitesAmazonUrl: "https://www.amazon.com/dp/B003OC1CP8",
       jigLureMatch: "Dark Rootbeer / Black-Purple Silhouette or Glow-White",
-      floatShapeTip: "Charge glow beads for 10s with your phone flashlight and double up on fresh peeled shrimp + Fishbites scent.",
-      whyOptics: "When heavy silt or darkness drops sight distance under a foot, fish hunt by scent, lateral-line vibration, and overhead silhouette. Glow-lumo + two-tone dark/magenta contrast gives the sharpest close-in target."
+      floatShapeTip: "Charge glow beads for 10s with your phone flashlight and fold a plump pillow of real-puree FishGum for maximum scent dispersion.",
+      whyOptics: "When heavy silt or darkness drops sight distance under a foot, fish track real crustacean amino-acid plumes (FishGum + fresh shrimp), lateral-line spin vibration, and glow/dark silhouette contrast."
     }
   };
 

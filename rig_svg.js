@@ -40,6 +40,27 @@ window.TROUGHLINES_SVG = (() => {
             <line x1="305" y1="62" x2="245" y2="66" stroke="#38bdf8" stroke-width="1.5"/>
           </svg>`;
 
+      case "bait_fish_gum":
+        return `
+          <svg viewBox="0 0 540 250" class="tech-svg" role="img" aria-label="FishGum Folded Pillow vs Fishbites Pennant">
+            <rect width="540" height="250" rx="14" fill="#0d2235"/>
+            <text x="20" y="28" fill="#93c5fd" font-size="12" font-weight="700" letter-spacing="0.08em">SCENT STRIP RIGGING · FISHGUM (FOLDED PILLOW) vs. FISHBITES</text>
+            <!-- Left Panel: FishGum Folded Double-Mesh Pillow -->
+            <rect x="20" y="44" width="240" height="190" rx="11" fill="rgba(255,255,255,0.04)" stroke="#1e3a5f"/>
+            <text x="34" y="66" fill="#fde047" font-size="12" font-weight="800">A. FishGum (Fold &amp; Double-Hook)</text>
+            <path d="M72 130 L152 130 Q196 130 196 168 Q196 200 166 196 Q152 192 157 178" fill="none" stroke="#38bdf8" stroke-width="4.2" stroke-linecap="round"/>
+            <!-- Swirled Pomp Candy / Fleasicle Folded Pillow -->
+            <path d="M108 106 Q135 94 156 112 Q162 132 152 152 Q128 162 108 148 Z" fill="#ec4899" stroke="#fde047" stroke-width="3"/>
+            <text x="34" y="218" fill="#cbd5e1" font-size="10.5">Fold 3/8"×3/4" strip in half; pierce mesh twice</text>
+
+            <!-- Right Panel: Fishbites Pennant + Point Clearance -->
+            <rect x="280" y="44" width="240" height="190" rx="11" fill="rgba(255,255,255,0.04)" stroke="#1e3a5f"/>
+            <text x="294" y="66" fill="#86efac" font-size="12" font-weight="800">B. Fishbites (1/2" Pennant Flag)</text>
+            <path d="M326 130 L406 130 Q450 130 450 168 Q450 200 420 196 Q406 192 411 178" fill="none" stroke="#38bdf8" stroke-width="4.2" stroke-linecap="round"/>
+            <polygon points="374,116 468,98 456,142 376,144" fill="#a3e635" stroke="#fef08a" stroke-width="1.8"/>
+            <text x="294" y="218" fill="#cbd5e1" font-size="10.5">Hook once near wide base; keep gap 100% open</text>
+          </svg>`;
+
       case "bait_shrimp_fishbites":
         return `
           <svg viewBox="0 0 540 250" class="tech-svg" role="img" aria-label="Peeled Shrimp and Fishbites Combo">
@@ -291,9 +312,12 @@ window.TROUGHLINES_SVG = (() => {
         <text x="280" y="189" fill="#bae6fd" font-size="11" font-weight="600">+ ${profile.bottomBead.name} (${profile.bottomFloat.shape})</text>
 
         <!-- Bottom Bar Summary -->
-        <rect x="16" y="224" width="508" height="28" rx="8" fill="rgba(9,25,41,0.72)"/>
-        <text x="26" y="242" fill="#fde68a" font-size="11" font-weight="700">
-          Paired Fishbites / Lure: ${profile.fishbitesMatch}
+        <rect x="16" y="218" width="508" height="38" rx="8" fill="rgba(9,25,41,0.78)"/>
+        <text x="26" y="234" fill="#fde047" font-size="10.5" font-weight="700">
+          FishGum Match: ${profile.fishGumMatch}
+        </text>
+        <text x="26" y="249" fill="#93c5fd" font-size="10.5" font-weight="700">
+          Fishbites Match: ${profile.fishbitesMatch}
         </text>
       </svg>`;
   }

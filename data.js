@@ -921,6 +921,85 @@ window.TROUGHLINES_DATA = (() => {
     }
   ];
 
+  // Space Coast Underwater Optics: Float, Bead, Fishbites & Lure Color Profiles by Water Color
+  const WATER_COLORS = {
+    gin_clear: {
+      id: "gin_clear",
+      shortLabel: "💎 Gin-Clear",
+      title: "Gin-Clear / Calm Blue-Green Water",
+      waterSwatch: "#0891b2",
+      visRange: "5–10+ ft visibility",
+      topFloat: { name: "Coral / Natural Sand-Flea Orange", hex: "#fb923c", hex2: "#fed7aa", shape: "Slim Bullet Float" },
+      topBead: { name: "6mm Clear / Pearl Glass Bead", hex: "#f8fafc" },
+      bottomFloat: { name: "Soft Watermelon Pink", hex: "#f472b6", hex2: "#fbcfe8", shape: "Slim Bullet Float" },
+      bottomBead: { name: "6mm Coral Faceted Bead", hex: "#fb7185" },
+      fishbitesMatch: "Flesh/White Crab or Natural Orange Sand Flea",
+      jigLureMatch: "White/Pink Goofy Jig · Pearl White or Clear-Glitter Paddle Tail",
+      floatShapeTip: "Use slim Bullet or Cigar floats + 15–20 lb clear fluoro so wary pompano don't spook in clear surf.",
+      whyOptics: "Full solar spectrum penetrates clear calm water — loud oversized neon floats can spook line-shy pompano and whiting. Natural coral-orange mimics real mole-crab egg clutches while pearl beads flash like tumbling coquina shells."
+    },
+    clean_green: {
+      id: "clean_green",
+      shortLabel: "🟢 Clean Green",
+      title: "Clean Emerald-Green Atlantic Surf",
+      waterSwatch: "#0d9488",
+      visRange: "2.5–5 ft visibility",
+      topFloat: { name: "Chartreuse / Yellow ('Lemon-Lime')", hex: "#a3e635", hex2: "#fde047", shape: "Cigar / Pompano Float" },
+      topBead: { name: "6mm Ruby Red Faceted Bead", hex: "#ef4444" },
+      bottomFloat: { name: "Fluorescent Hot Pink", hex: "#ec4899", hex2: "#f9a8d4", shape: "Cigar / Pompano Float" },
+      bottomBead: { name: "6mm Fluorescent Orange Bead", hex: "#f97316" },
+      fishbitesMatch: "Pink Shrimp (top) + Chartreuse Clam (bottom)",
+      jigLureMatch: "Banana Yellow / Pink 'Goofy' Jig + White Feather Teaser",
+      floatShapeTip: "Stagger colors (Lemon-Lime top, Hot Pink bottom) — let the first two fish tell you today's hot wavelength!",
+      whyOptics: "Green coastal surf peaks in 510–555 nm transmission: Chartreuse/Yellow glows brightest at distance while UV Fluorescent Pink creates sharp close-range contrast against green water."
+    },
+    sandy_chalky: {
+      id: "sandy_chalky",
+      shortLabel: "🌫️ Sandy / Milky",
+      title: "Slightly Stained / Chalky Sand & Shell Wash",
+      waterSwatch: "#5f8d8b",
+      visRange: "1–2.5 ft visibility",
+      topFloat: { name: "Neon Chartreuse", hex: "#84cc16", hex2: "#d9f99d", shape: "Wide Wheel / Round Float" },
+      topBead: { name: "8mm UV Chartreuse / Glow Bead", hex: "#bef264" },
+      bottomFloat: { name: "Blaze Orange / Chartreuse Two-Tone", hex: "#f97316", hex2: "#a3e635", shape: "Wide Wheel / Round Float" },
+      bottomBead: { name: "8mm Bright Red Faceted Bead", hex: "#dc2626" },
+      fishbitesMatch: "Electric Chicken (Pink/Chartreuse) or Blaze Orange",
+      jigLureMatch: "Solid Chartreuse Goofy Jig or Gold Johnson Sprite Spoon",
+      floatShapeTip: "Step up to wider Wheel/Round floats + 8mm faceted beads to lift bait above tumbling bottom sand and click loudly in the wash.",
+      whyOptics: "Suspended white sand and crushed coquina shell scatter short blue wavelengths into a milky haze. High-saturation Neon Chartreuse and Blaze Orange punch farthest through chalky surf."
+    },
+    tannic_tea: {
+      id: "tannic_tea",
+      shortLabel: "🍂 Tea / Tannic",
+      title: "Tannic 'Lipton-Tea' Lagoon / Outgoing Plume",
+      waterSwatch: "#854d0e",
+      visRange: "1.5–3.5 ft amber tint",
+      topFloat: { name: "Metallic Gold / Bright Yellow", hex: "#eab308", hex2: "#fef08a", shape: "Cupped Clacker / Cigar" },
+      topBead: { name: "8mm Amber-Gold / Brass Clacker Bead", hex: "#f59e0b" },
+      bottomFloat: { name: "Hot Chartreuse", hex: "#84cc16", hex2: "#fde047", shape: "Cigar Float" },
+      bottomBead: { name: "6mm Flame Orange Bead", hex: "#ea580c" },
+      fishbitesMatch: "Chartreuse Sand Flea or Yellow Crab",
+      jigLureMatch: "Gold Flake Shad or Rootbeer / Chartreuse Tail",
+      floatShapeTip: "Brass + glass beads clicking under a yellow clacker cork draw IRL redfish and trout from 30 feet away in tea-colored water.",
+      whyOptics: "Dissolved mangrove & C-54 canal tannins absorb blue and violet light, shifting ambient underwater light warm amber-red. Gold, Yellow, and Chartreuse reflect the exact warm wavelengths still reaching bottom."
+    },
+    muddy_lowlight: {
+      id: "muddy_lowlight",
+      shortLabel: "🌑 Muddy / Dark",
+      title: "Silty Brown Churn or Dawn/Dusk Low Light",
+      waterSwatch: "#574c3f",
+      visRange: "< 12 in visibility",
+      topFloat: { name: "UV Glow-Lumo / Blaze Orange", hex: "#fb923c", hex2: "#ecfccb", shape: "Rattle / Glow Float" },
+      topBead: { name: "8mm Luminescent Glow Bead", hex: "#d9f99d" },
+      bottomFloat: { name: "Fluorescent Magenta / Black Contrast", hex: "#db2777", hex2: "#1e293b", shape: "Round Float" },
+      bottomBead: { name: "8mm Ruby Glass Bead (Acoustic Click)", hex: "#ef4444" },
+      fishbitesMatch: "Double-Pennant Blaze Orange / Pink (Maximum Scent Trail)",
+      jigLureMatch: "Dark Rootbeer / Black-Purple Silhouette or Glow-White",
+      floatShapeTip: "Charge glow beads for 10s with your phone flashlight and double up on fresh peeled shrimp + Fishbites scent.",
+      whyOptics: "When heavy silt or darkness drops sight distance under a foot, fish hunt by scent, lateral-line vibration, and overhead silhouette. Glow-lumo + two-tone dark/magenta contrast gives the sharpest close-in target."
+    }
+  };
+
   return {
     HOME_BASE,
     SPOTS,
@@ -930,6 +1009,7 @@ window.TROUGHLINES_DATA = (() => {
     RIGS,
     KNOTS,
     LOCKER_ITEMS,
-    INITIAL_REPORTS
+    INITIAL_REPORTS,
+    WATER_COLORS
   };
 })();

@@ -62,6 +62,7 @@
     loadingLive: false,
     lastSyncAt: null,
     simPreset: "LIVE", // LIVE | PRIME_POMPANO | BLOWOUT_NE | SANDBAR_BUG_TEST
+    waterColorOverride: "AUTO", // AUTO | gin_clear | clean_green | sandy_chalky | tannic_tea | muddy_lowlight
     cameraStream: null,
     cameraActive: false,
     scanningBurst: false,
@@ -951,7 +952,12 @@
     const species = getActiveSpecies();
     const ds = getEffectiveDataset(spot);
     const snap = ds.hours[getCurrentHourIndex(ds.hours)];
-    const rec = ENG.recommendTackle(species, spot, snap, state.locker, DATA);
+    const rec = ENG.recommendTackle(species, spot, snap, state.locker, DATA, {
+      waterColorOverride: state.waterColorOverride,
+      lastScanResult: state.lastScanResult
+    });
+    const wcInfo = rec.waterColor;
+    const wc = wcInfo.profile;
 
     let bodyHtml = "";
 
@@ -976,6 +982,9 @@
           <div class="interactive-chip-row">
             <button type="button" class="tackle-chip" data-open-rig="${rec.rig.id}">
               📐 Rig Diagram
+            </button>
+            <button type="button" class="tackle-chip" id="floatColorHeroChip">
+              🎨 Float/Bead Colors ›
             </button>
             ${rec.hooks.map((h) => `
               <button type="button" class="tackle-chip" data-open-hook="${h.id}">
@@ -1002,6 +1011,62 @@
               ✓ Ready to rig — all required gear is checked in your Locker!
             </div>
           `}
+        </section>
+
+        <section class="card">
+          <div class="section-title" style="margin-bottom:7px;">
+            <span>🎨 Float, Bead &amp; Lure Color by Water</span>
+            <span class="badge badge-surf">${escapeHtml(wcInfo.sourceBadge)}</span>
+          </div>
+
+          <div class="filter-bar" style="margin-bottom:10px;">
+            <button type="button" class="filter-pill ${state.waterColorOverride === "AUTO" ? "active" : ""}" data-wc="AUTO">⚡ Auto</button>
+            ${Object.values(DATA.WATER_COLORS).map((p) => `
+              <button type="button" class="filter-pill ${state.waterColorOverride === p.id || (state.waterColorOverride === "AUTO" && wc.id === p.id) ? "active" : ""}" data-wc="${p.id}">
+                ${escapeHtml(p.shortLabel)}
+              </button>
+            `).join("")}
+          </div>
+
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:9px;padding:7px 10px;border-radius:10px;background:#0d2235;color:#e0f2fe;font-size:12px;">
+            <span style="width:16px;height:16px;border-radius:50%;background:${wc.waterSwatch};border:2px solid #fff;flex-shrink:0;"></span>
+            <div>
+              <strong>${escapeHtml(wc.title)}</strong>
+              <span style="color:#93c5fd;"> · ${escapeHtml(wc.visRange)}</span>
+            </div>
+          </div>
+
+          <div class="color-rig-row" id="openFloatColorModalRow">
+            <div>
+              <div style="font-size:11px;font-weight:800;color:var(--muted);">UPPER DROPPER FLOAT + BEAD</div>
+              <div style="font-weight:800;font-size:13.5px;">${escapeHtml(wc.topFloat.name)}</div>
+              <div style="font-size:12px;color:var(--muted);">+ ${escapeHtml(wc.topBead.name)} · ${escapeHtml(wc.topFloat.shape)}</div>
+            </div>
+            <div class="swatch-hardware">
+              <span class="bead-dot" style="background:${wc.topBead.hex};" title="Top Bead"></span>
+              <span class="float-pill" style="background:linear-gradient(90deg, ${wc.topFloat.hex} 55%, ${wc.topFloat.hex2} 100%);" title="Top Float"></span>
+              <span class="row-chevron">›</span>
+            </div>
+          </div>
+
+          <div class="color-rig-row" id="openFloatColorModalRow2">
+            <div>
+              <div style="font-size:11px;font-weight:800;color:var(--muted);">LOWER DROPPER FLOAT + BEAD</div>
+              <div style="font-weight:800;font-size:13.5px;">${escapeHtml(wc.bottomFloat.name)}</div>
+              <div style="font-size:12px;color:var(--muted);">+ ${escapeHtml(wc.bottomBead.name)} · ${escapeHtml(wc.bottomFloat.shape)}</div>
+            </div>
+            <div class="swatch-hardware">
+              <span class="bead-dot" style="background:${wc.bottomBead.hex};" title="Bottom Bead"></span>
+              <span class="float-pill" style="background:linear-gradient(90deg, ${wc.bottomFloat.hex} 55%, ${wc.bottomFloat.hex2} 100%);" title="Bottom Float"></span>
+              <span class="row-chevron">›</span>
+            </div>
+          </div>
+
+          <div style="background:#f8fafc;border:1px solid var(--border);border-radius:11px;padding:9px 11px;font-size:12px;margin-top:6px;">
+            <div><strong>🍬 Matched Fishbites Color:</strong> ${escapeHtml(wc.fishbitesMatch)}</div>
+            <div style="margin-top:4px;"><strong>🪝 Jig / Soft-Plastic Color:</strong> ${escapeHtml(wc.jigLureMatch)}</div>
+            <div style="margin-top:6px;color:var(--muted);">${escapeHtml(wc.whyOptics)}</div>
+          </div>
         </section>
 
         <section class="card">
@@ -1123,6 +1188,16 @@
     if (sinkerChip) {
       sinkerChip.onclick = () => openSinkerModal(rec, spot, snap);
     }
+    container.querySelectorAll("[data-wc]").forEach((btn) => {
+      btn.onclick = () => {
+        state.waterColorOverride = btn.dataset.wc;
+        renderAll();
+      };
+    });
+    ["floatColorHeroChip", "openFloatColorModalRow", "openFloatColorModalRow2"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.onclick = () => openFloatColorModal(wc, wcInfo);
+    });
     container.querySelectorAll("[data-locker-id]").forEach((cb) => {
       cb.onchange = () => {
         if (cb.checked) state.locker.add(cb.dataset.lockerId);
@@ -1234,6 +1309,32 @@
       <ol class="step-list">
         ${knot.steps.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}
       </ol>
+    `);
+  }
+
+  function openFloatColorModal(wc, wcInfo) {
+    if (!wc) return;
+    openModalHtml(`
+      <div class="modal-header">
+        <div>
+          <div style="font-size:11px;font-weight:800;color:var(--accent);">UNDERWATER OPTICS · ${escapeHtml(wcInfo.sourceBadge.toUpperCase())}</div>
+          <h3 style="margin:2px 0 0;font-size:18px;">🎨 ${escapeHtml(wc.title)}</h3>
+        </div>
+        <button type="button" class="modal-close" aria-label="Close">✕</button>
+      </div>
+      ${SVG.renderFloatBeadColorSvg(wc)}
+      <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:11px;padding:10px 12px;font-size:12.5px;margin-bottom:10px;">
+        <strong>🔬 Why These Colors Win in ${escapeHtml(wc.shortLabel)} Water:</strong><br/>
+        ${escapeHtml(wc.whyOptics)}
+      </div>
+      <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:11px;padding:10px 12px;font-size:12.5px;color:#065f46;margin-bottom:10px;">
+        <strong>💡 Float Shape &amp; Rigging Tip:</strong><br/>
+        ${escapeHtml(wc.floatShapeTip)}
+      </div>
+      <div style="background:#f8fafc;border:1px solid var(--border);border-radius:11px;padding:10px 12px;font-size:12.5px;">
+        <div><strong>🍬 Fishbites Strip Match:</strong> ${escapeHtml(wc.fishbitesMatch)}</div>
+        <div style="margin-top:5px;"><strong>🪝 Jig / Soft-Plastic Match:</strong> ${escapeHtml(wc.jigLureMatch)}</div>
+      </div>
     `);
   }
 
@@ -1948,7 +2049,7 @@
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker
-      .register("./sw.js?v=7")
+      .register("./sw.js?v=8")
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

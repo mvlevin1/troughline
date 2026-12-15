@@ -481,8 +481,68 @@
     };
   }
 
-  // Dynamic Snag-Aware & Null-Safe Tackle Recommender
-  function recommendTackle(species, spot, snap, lockerSet, dataCatalog) {
+  // Infer active water color from (1) manual beach override, (2) recent Camera Spot Scan,
+  // or (3) live Space Coast wave/wind/runoff/waterType physics.
+  function resolveWaterColor(spot, snap, dataCatalog, options = {}) {
+    const profiles = (dataCatalog && dataCatalog.WATER_COLORS) || {};
+    const overrideId = options.waterColorOverride;
+    const scanRes = options.lastScanResult;
+
+    if (overrideId && overrideId !== "AUTO" && profiles[overrideId]) {
+      return {
+        profile: profiles[overrideId],
+        mode: "MANUAL",
+        sourceBadge: "👀 Manual Water Pick"
+      };
+    }
+
+    // Sync automatically with Camera Spot Scanner if user scanned water!
+    if (scanRes && scanRes.validWaterScene && scanRes.clarityLabel) {
+      let id = "clean_green";
+      if (scanRes.clarityLabel.includes("Silty")) id = "muddy_lowlight";
+      else if (scanRes.clarityLabel.includes("Stained") || scanRes.clarityLabel.includes("Sandy")) id = "sandy_chalky";
+      else if (spot.waterType === "IRL") id = "tannic_tea";
+      else if ((snap.waveHeightFt != null && snap.waveHeightFt < 1.5)) id = "gin_clear";
+      return {
+        profile: profiles[id] || profiles.clean_green,
+        mode: "CAMERA",
+        sourceBadge: "📷 Synced from Camera Scan"
+      };
+    }
+
+    // Live environmental physics inference
+    const light = evaluateLight(snap.time, snap.sunrise, snap.sunset, snap.cloudCoverPct, { glareSensitive: false, nightFriendly: true }, spot.waterType);
+    const isNight = light.label === "Night" || light.label === "Night Bite";
+    const wh = snap.waveHeightFt;
+    const ws = snap.windMph || 8;
+    const wd = snap.windDirDeg != null ? snap.windDirDeg : 90;
+    const isOffshoreWest = wd >= 200 && wd <= 325;
+    const isHardOnshore = (wd <= 115 || wd >= 345) && ws >= 15;
+
+    let inferredId = "clean_green";
+    if (spot.waterType === "IRL" && spot.id !== "long_point_irl") {
+      inferredId = isNight ? "muddy_lowlight" : "tannic_tea";
+    } else if (spot.waterType === "INLET" && snap.tideStage === "Outgoing" && (snap.rain48hIn || 0) >= 0.5) {
+      inferredId = "tannic_tea";
+    } else if (isNight || (wh != null && wh >= 4.2)) {
+      inferredId = "muddy_lowlight";
+    } else if ((wh != null && wh >= 2.9) || isHardOnshore) {
+      inferredId = "sandy_chalky";
+    } else if (wh != null && wh < 1.5 && (ws <= 10 || isOffshoreWest) && spot.waterType === "SURF") {
+      inferredId = "gin_clear";
+    } else if (spot.id === "long_point_irl" && snap.tideStage !== "Incoming") {
+      inferredId = "tannic_tea";
+    }
+
+    return {
+      profile: profiles[inferredId] || profiles.clean_green,
+      mode: "AUTO",
+      sourceBadge: "🌊 Auto from Live Surf & Tide"
+    };
+  }
+
+  // Dynamic Snag-Aware, Null-Safe & Water-Color-Matched Tackle Recommender
+  function recommendTackle(species, spot, snap, lockerSet, dataCatalog, options = {}) {
     const { RIGS, HOOKS, BAITS } = dataCatalog;
 
     // Choose rig ID based on waterType + snagRisk
@@ -557,6 +617,9 @@
     // Check Gear Locker coverage
     const missingLockerIds = (rig.lockerReqIds || []).filter((id) => lockerSet && !lockerSet.has(id));
 
+    // Match float, bead, Fishbites & lure colors to active water color
+    const waterColor = resolveWaterColor(spot, snap, dataCatalog, options);
+
     return {
       rig,
       rigSwapReason,
@@ -565,7 +628,8 @@
       leaderLabel,
       hooks,
       baits,
-      missingLockerIds
+      missingLockerIds,
+      waterColor
     };
   }
 
@@ -913,6 +977,7 @@
     getMoonInfo,
     evaluateLight,
     scoreSpeciesAtSpot,
+    resolveWaterColor,
     recommendTackle,
     buildFallbackDataset,
     fetchLiveDataset,

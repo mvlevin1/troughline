@@ -242,5 +242,61 @@ window.TROUGHLINES_SVG = (() => {
     }
   }
 
-  return { renderDiagram };
+  // Dynamic SVG renderer showing exact Float + Faceted Bead colors inside the active water tint
+  function renderFloatBeadColorSvg(profile) {
+    if (!profile) return "";
+    return `
+      <svg viewBox="0 0 540 265" class="tech-svg" role="img" aria-label="Matched Float and Bead Color Setup">
+        <defs>
+          <linearGradient id="wcWaterBg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0d2235"/>
+            <stop offset="35%" stop-color="${profile.waterSwatch}" stop-opacity="0.58"/>
+            <stop offset="100%" stop-color="#091929"/>
+          </linearGradient>
+          <linearGradient id="topFloatGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="${profile.topFloat.hex}"/>
+            <stop offset="100%" stop-color="${profile.topFloat.hex2}"/>
+          </linearGradient>
+          <linearGradient id="botFloatGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="${profile.bottomFloat.hex}"/>
+            <stop offset="100%" stop-color="${profile.bottomFloat.hex2}"/>
+          </linearGradient>
+        </defs>
+        <rect width="540" height="265" rx="14" fill="url(#wcWaterBg)"/>
+        <text x="18" y="25" fill="#e0f2fe" font-size="11.5" font-weight="800" letter-spacing="0.06em">
+          UNDERWATER COLOR MATCH · ${profile.title.toUpperCase()} (${profile.visRange.toUpperCase()})
+        </text>
+
+        <!-- Vertical 20-25 lb Fluoro Leader Spine -->
+        <line x1="92" y1="44" x2="92" y2="245" stroke="#e2e8f0" stroke-width="2.6"/>
+        <text x="22" y="54" fill="#cbd5e1" font-size="10.5" font-weight="700">Fluoro Spine</text>
+
+        <!-- UPPER DROPPER LOOP: Bead + Matched Float + Hook -->
+        <line x1="92" y1="96" x2="236" y2="96" stroke="#e2e8f0" stroke-width="2.4"/>
+        <!-- Faceted Bead -->
+        <circle cx="152" cy="96" r="8.5" fill="${profile.topBead.hex}" stroke="#ffffff" stroke-width="1.8"/>
+        <!-- Two-Tone Float -->
+        <rect x="167" y="83" width="44" height="26" rx="12" fill="url(#topFloatGrad)" stroke="#ffffff" stroke-width="1.8"/>
+        <!-- 1/0 Circle Hook -->
+        <path d="M236 96 Q262 96 262 114 Q262 128 246 124" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/>
+        <text x="280" y="92" fill="#ffffff" font-size="12.5" font-weight="800">Upper Float: ${profile.topFloat.name}</text>
+        <text x="280" y="109" fill="#bae6fd" font-size="11" font-weight="600">+ ${profile.topBead.name} (${profile.topFloat.shape})</text>
+
+        <!-- LOWER DROPPER LOOP: Bead + Matched Float + Hook -->
+        <line x1="92" y1="176" x2="236" y2="176" stroke="#e2e8f0" stroke-width="2.4"/>
+        <circle cx="152" cy="176" r="8.5" fill="${profile.bottomBead.hex}" stroke="#ffffff" stroke-width="1.8"/>
+        <rect x="167" y="163" width="44" height="26" rx="12" fill="url(#botFloatGrad)" stroke="#ffffff" stroke-width="1.8"/>
+        <path d="M236 176 Q262 176 262 194 Q262 208 246 204" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/>
+        <text x="280" y="172" fill="#ffffff" font-size="12.5" font-weight="800">Lower Float: ${profile.bottomFloat.name}</text>
+        <text x="280" y="189" fill="#bae6fd" font-size="11" font-weight="600">+ ${profile.bottomBead.name} (${profile.bottomFloat.shape})</text>
+
+        <!-- Bottom Bar Summary -->
+        <rect x="16" y="224" width="508" height="28" rx="8" fill="rgba(9,25,41,0.72)"/>
+        <text x="26" y="242" fill="#fde68a" font-size="11" font-weight="700">
+          Paired Fishbites / Lure: ${profile.fishbitesMatch}
+        </text>
+      </svg>`;
+  }
+
+  return { renderDiagram, renderFloatBeadColorSvg };
 })();

@@ -30,7 +30,7 @@
     locker: "tl_locker_v1",
     catches: "tl_catches_v1",
     reports: "tl_reports_v1",
-    liveCache: "tl_live_cache_v1"
+    liveCache: "tl_live_cache_v2"
   };
 
   // Default locker owns standard Melbourne Beach surf & light inshore gear
@@ -199,17 +199,34 @@
     }
   }
 
+  const STATION_REPS = [
+    "ocean_ave_melbeach",    // 8721649 SURF
+    "bonsteel_park",         // 8722004 SURF
+    "sebastian_north_jetty", // 8722004 INLET
+    "melbeach_pier_irl",     // 8721843 IRL
+    "honest_johns_irl",      // 8722029 IRL
+    "long_point_irl"         // 8722004 IRL
+  ];
+
+  function propagateStationDataset(sourceSpot, ds) {
+    DATA.SPOTS.forEach((other) => {
+      if (
+        other.id !== sourceSpot.id &&
+        other.waterType === sourceSpot.waterType &&
+        other.noaaStationId === sourceSpot.noaaStationId &&
+        (!state.datasetsBySpot.has(other.id) || state.datasetsBySpot.get(other.id).sourceMode !== "LIVE")
+      ) {
+        state.datasetsBySpot.set(other.id, ds);
+      }
+    });
+  }
+
   // Persist last live NOAA/Marine telemetry to localStorage so reopening the app
   // on weak beach cell signal renders your real last reading in <20 ms.
   function persistLiveCache() {
     try {
       const savedSpots = {};
-      const keysToKeep = new Set([
-        getActiveSpot().id,
-        "ocean_ave_melbeach",
-        "sebastian_north_jetty",
-        "melbeach_pier_irl"
-      ]);
+      const keysToKeep = new Set([getActiveSpot().id, ...STATION_REPS]);
       for (const id of keysToKeep) {
         const ds = state.datasetsBySpot.get(id);
         if (ds && ds.sourceMode === "LIVE") {
@@ -236,9 +253,9 @@
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (!parsed || !parsed.spots) return;
-      // Discard cache older than 18 hours so multi-day stale curves aren't shown
+      // Discard cache older than 12 hours so stale curves aren't shown
       const syncDate = new Date(parsed.lastSyncAt);
-      if (Number.isNaN(syncDate.getTime()) || Date.now() - syncDate.getTime() > 18 * 3600000) return;
+      if (Number.isNaN(syncDate.getTime()) || Date.now() - syncDate.getTime() > 12 * 3600000) return;
       state.lastSyncAt = syncDate;
 
       for (const [id, ds] of Object.entries(parsed.spots)) {
@@ -257,13 +274,7 @@
         };
         state.datasetsBySpot.set(id, hydrated);
         const sp = DATA.SPOTS.find((x) => x.id === id);
-        if (sp) {
-          DATA.SPOTS.forEach((other) => {
-            if (!state.datasetsBySpot.has(other.id) && other.waterType === sp.waterType) {
-              state.datasetsBySpot.set(other.id, hydrated);
-            }
-          });
-        }
+        if (sp) propagateStationDataset(sp, hydrated);
       }
     } catch (_) {
       // Ignore malformed cache
@@ -271,23 +282,18 @@
   }
 
   // Two-stage LTE-optimized live sync:
-  // Stage 1: Fetch ONLY the beach/jetty/pier you are viewing right now (~350 ms on LTE)
-  //          and render immediately so you aren't waiting on 18 parallel requests.
-  // Stage 2: Quietly warm the other Space Coast reference stations in the background.
+  // Stage 1: Fetch active spot immediately (~350 ms on LTE) and share ONLY with identical
+  //          (noaaStationId + waterType) spots so tide heights NEVER jump across stations.
+  // Stage 2: Quietly warm all remaining Space Coast NOAA/GFS-Wave station groups in background.
   async function warmRepresentativeStations() {
     if (state.loadingLive) return;
     state.loadingLive = true;
     renderHeader();
     const activeSpot = getActiveSpot();
     try {
-      // Stage 1: Priority active spot fetch
       const primaryDs = await ENG.fetchLiveDataset(activeSpot);
       state.datasetsBySpot.set(activeSpot.id, primaryDs);
-      DATA.SPOTS.forEach((other) => {
-        if (other.id !== activeSpot.id && other.waterType === activeSpot.waterType) {
-          state.datasetsBySpot.set(other.id, primaryDs);
-        }
-      });
+      propagateStationDataset(activeSpot, primaryDs);
       state.lastSyncAt = new Date();
       state.loadingLive = false;
       persistLiveCache();
@@ -298,20 +304,15 @@
         renderAll();
       }
 
-      // Stage 2: Non-blocking background sync for remaining water-body stations
-      const bgIds = ["ocean_ave_melbeach", "sebastian_north_jetty", "melbeach_pier_irl"]
-        .filter((id) => id !== activeSpot.id);
+      // Stage 2: Non-blocking background sync for remaining unique NOAA station groups
+      const bgIds = STATION_REPS.filter((id) => id !== activeSpot.id);
       await Promise.allSettled(
         bgIds.map(async (id) => {
           const sp = DATA.SPOTS.find((x) => x.id === id);
           if (!sp) return;
           const liveDs = await ENG.fetchLiveDataset(sp);
           state.datasetsBySpot.set(sp.id, liveDs);
-          DATA.SPOTS.forEach((other) => {
-            if (other.id !== sp.id && other.id !== activeSpot.id && other.waterType === sp.waterType && !bgIds.includes(other.id)) {
-              state.datasetsBySpot.set(other.id, liveDs);
-            }
-          });
+          propagateStationDataset(sp, liveDs);
         })
       );
       persistLiveCache();
@@ -564,13 +565,15 @@
       </div>
     ` : "";
 
-    // Swell tile — explicitly handles null without ever saying 0.0 ft!
+    // SurfGuru-aligned Breaking Surf + Primary GFS-Wave/ECMWF Swell readout
     const swellVal = spot.waterType === "IRL"
       ? "Sheltered"
-      : (snap.waveHeightFt == null ? "Sensor Offline" : `${snap.waveHeightFt.toFixed(1)} ft @ ${snap.wavePeriodS}s`);
+      : (snap.waveHeightFt == null ? "Sensor Offline" : ENG.formatSurfRange(snap.waveHeightFt, snap.wavePeriodS, spot));
     const swellSub = spot.waterType === "IRL"
-      ? `Lagoon chop · Ocean is ${snap.oceanWaveHeightFt != null ? snap.oceanWaveHeightFt.toFixed(1) + " ft" : "unverified"}`
-      : (snap.waveHeightFt == null ? "Never coerced to 0.0 ft · Check wash" : `${ENG.degToCompass(snap.waveDirDeg)} swell · ${spot.buoyRef}`);
+      ? `Lagoon chop · Ocean swell ${snap.oceanWaveHeightFt != null ? snap.oceanWaveHeightFt.toFixed(1) + " ft" : "unverified"}`
+      : (snap.waveHeightFt == null
+          ? "Never coerced to 0.0 ft · Check wash"
+          : `${snap.waveHeightFt.toFixed(1)} ft @ ${snap.wavePeriodS}s ${ENG.degToCompass(snap.waveDirDeg)} swell · GFS-Wave`);
 
     const dp = snap.pressureTrend3hHpa || 0;
     const dpArrow = dp <= -1.0 ? "↘ Falling" : (dp >= 1.0 ? "↗ Rising" : "→ Steady");
@@ -683,6 +686,20 @@
           <div class="tile-sub">48h Rain: ${snap.rain48hIn}" ${snap.rain48hIn >= 0.6 ? "(C-54 stain)" : "(Clean)"}</div>
         </div>
       </section>
+
+      <div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;justify-content:space-between;background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;padding:9px 12px;margin-bottom:12px;font-size:12px;">
+        <div style="color:#0c4a6e;">
+          <strong>🌊 Model Parity:</strong> NOAA GFS-Wave + ECMWF (matches SurfGuru GRIB)
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <a href="${escapeHtml(spot.surfguruUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding:4px 9px;font-size:11px;text-decoration:none;background:#fff;">
+            📹 ${escapeHtml(spot.surfguruLabel)} ↗
+          </a>
+          <a href="https://www.ndbc.noaa.gov/station_page.php?station=${escapeHtml(spot.ndbcBuoyId || "41113")}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding:4px 9px;font-size:11px;text-decoration:none;background:#fff;">
+            📡 Buoy ${escapeHtml(spot.ndbcBuoyId || "41113")} ↗
+          </a>
+        </div>
+      </div>
 
       <section class="card">
         <h2 class="section-title">
@@ -836,6 +853,7 @@
               <button type="button" class="btn btn-primary load-spot-btn" data-spot="${spot.id}">
                 ${spot.id === state.spotId ? "✓ Active Spot" : "Load Conditions & Rig"}
               </button>
+              <a href="${escapeHtml(spot.surfguruUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="text-decoration:none;">🌊 SurfGuru ↗</a>
               <a href="${mapsUrl}" target="_blank" rel="noopener" class="btn btn-outline" style="text-decoration:none;">Directions ↗</a>
             </div>
           </article>
@@ -1043,8 +1061,8 @@
               <div style="font-weight:800;font-size:13.5px;">${escapeHtml(wc.topFloat.name)}</div>
               <div style="font-size:12px;color:var(--muted);">+ ${escapeHtml(wc.topBead.name)} · ${escapeHtml(wc.topFloat.shape)}</div>
               <div class="amz-link-row">
-                <a href="${escapeHtml(wc.topFloat.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 Float ↗</a>
-                <a href="${escapeHtml(wc.topBead.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 Bead ↗</a>
+                <a href="${escapeHtml(wc.topFloat.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 ${escapeHtml(wc.topFloat.amazonLabel)} ↗</a>
+                <a href="${escapeHtml(wc.topBead.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 ${escapeHtml(wc.topBead.amazonLabel)} ↗</a>
               </div>
             </div>
             <div class="swatch-hardware">
@@ -1060,8 +1078,8 @@
               <div style="font-weight:800;font-size:13.5px;">${escapeHtml(wc.bottomFloat.name)}</div>
               <div style="font-size:12px;color:var(--muted);">+ ${escapeHtml(wc.bottomBead.name)} · ${escapeHtml(wc.bottomFloat.shape)}</div>
               <div class="amz-link-row">
-                <a href="${escapeHtml(wc.bottomFloat.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 Float ↗</a>
-                <a href="${escapeHtml(wc.bottomBead.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 Bead ↗</a>
+                <a href="${escapeHtml(wc.bottomFloat.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 ${escapeHtml(wc.bottomFloat.amazonLabel)} ↗</a>
+                <a href="${escapeHtml(wc.bottomBead.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 ${escapeHtml(wc.bottomBead.amazonLabel)} ↗</a>
               </div>
             </div>
             <div class="swatch-hardware">
@@ -1076,7 +1094,7 @@
             <div style="margin-top:4px;"><strong>🎗️ Fishbites Match:</strong> ${escapeHtml(wc.fishbitesMatch)}</div>
             <div style="margin-top:4px;"><strong>🪝 Jig / Lure Color:</strong> ${escapeHtml(wc.jigLureMatch)}</div>
             <div class="amz-link-row" style="margin-top:8px;">
-              <a href="${escapeHtml(wc.kitAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 ${escapeHtml(wc.kitAmazonLabel)} ↗</a>
+              <a href="${escapeHtml(wc.jigAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 ${escapeHtml(wc.jigAmazonLabel)} ↗</a>
               <a href="${escapeHtml(wc.fishGumAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 FishGum ↗</a>
               <a href="${escapeHtml(wc.fishbitesAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 Fishbites ↗</a>
             </div>
@@ -1355,13 +1373,13 @@
         <div style="margin-top:5px;"><strong>🪝 Jig / Soft-Plastic Match:</strong> ${escapeHtml(wc.jigLureMatch)}</div>
       </div>
       <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:11px;padding:10px 12px;font-size:12px;">
-        <strong style="color:#92400e;">🛒 Quick Amazon Links for This Water Color:</strong>
+        <strong style="color:#92400e;">🛒 Color-Specific Amazon Links:</strong>
         <div class="amz-link-row" style="margin-top:7px;">
-          <a href="${escapeHtml(wc.kitAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 ${escapeHtml(wc.kitAmazonLabel)} ↗</a>
-          <a href="${escapeHtml(wc.topFloat.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 Upper Float ↗</a>
-          <a href="${escapeHtml(wc.topBead.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 Upper Bead ↗</a>
-          <a href="${escapeHtml(wc.bottomFloat.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 Lower Float ↗</a>
-          <a href="${escapeHtml(wc.bottomBead.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 Lower Bead ↗</a>
+          <a href="${escapeHtml(wc.topFloat.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 ${escapeHtml(wc.topFloat.amazonLabel)} ↗</a>
+          <a href="${escapeHtml(wc.topBead.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 ${escapeHtml(wc.topBead.amazonLabel)} ↗</a>
+          <a href="${escapeHtml(wc.bottomFloat.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 ${escapeHtml(wc.bottomFloat.amazonLabel)} ↗</a>
+          <a href="${escapeHtml(wc.bottomBead.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 ${escapeHtml(wc.bottomBead.amazonLabel)} ↗</a>
+          <a href="${escapeHtml(wc.jigAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 ${escapeHtml(wc.jigAmazonLabel)} ↗</a>
           <a href="${escapeHtml(wc.fishGumAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 FishGum ↗</a>
           <a href="${escapeHtml(wc.fishbitesAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 Fishbites ↗</a>
         </div>
@@ -2080,7 +2098,7 @@
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker
-      .register("./sw.js?v=9")
+      .register("./sw.js?v=10")
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

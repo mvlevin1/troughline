@@ -29,6 +29,10 @@ window.TROUGHLINES_DATA = (() => {
       noaaStationId: "8721649",
       noaaStationName: "Cocoa Beach / Port Canaveral Ocean",
       buoyRef: "41113 (Canaveral Nearshore)",
+      ndbcBuoyId: "41113",
+      surfExposureFactor: 1.0,
+      surfguruLabel: "Melbourne Beach / Ocean Ave SurfGuru",
+      surfguruUrl: "https://surfguru.com/melbourne-beach-surf-report-live-surf-cam-conditions-forecast/",
       substrate: "sand_shell_hash",
       substrateLabel: "Steep Sand & Shell-Hash Trough",
       snagRisk: 3,
@@ -53,6 +57,10 @@ window.TROUGHLINES_DATA = (() => {
       noaaStationId: "8721649",
       noaaStationName: "Cocoa Beach / Port Canaveral Ocean",
       buoyRef: "41113 (Canaveral Nearshore)",
+      ndbcBuoyId: "41113",
+      surfExposureFactor: 1.0,
+      surfguruLabel: "Spessard Holland SurfGuru",
+      surfguruUrl: "https://surfguru.com/spessard-holland-park-surf-report-live-surf-conditions-forecast/",
       substrate: "clean_sand_trough",
       substrateLabel: "Clean Sand Trough & Outer Bar",
       snagRisk: 2,
@@ -77,6 +85,10 @@ window.TROUGHLINES_DATA = (() => {
       noaaStationId: "8721649",
       noaaStationName: "Cocoa Beach Ocean",
       buoyRef: "41113 (Canaveral Nearshore)",
+      ndbcBuoyId: "41113",
+      surfExposureFactor: 1.0,
+      surfguruLabel: "Indialantic Boardwalk SurfGuru",
+      surfguruUrl: "https://surfguru.com/melbourne-beach-surf-report-live-surf-cam-conditions-forecast/",
       substrate: "coquina_worm_reef",
       substrateLabel: "Exposed Coquina & Sabellariid Worm Rock",
       snagRisk: 7,
@@ -101,6 +113,10 @@ window.TROUGHLINES_DATA = (() => {
       noaaStationId: "8721649",
       noaaStationName: "Cocoa Beach Ocean",
       buoyRef: "41113 / 41114 Bracket",
+      ndbcBuoyId: "41113",
+      surfExposureFactor: 1.0,
+      surfguruLabel: "Spessard / South MelBeach SurfGuru",
+      surfguruUrl: "https://surfguru.com/spessard-holland-park-surf-report-live-surf-conditions-forecast/",
       substrate: "patchy_coquina",
       substrateLabel: "Sand Bars + Patchy Low-Tide Coquina",
       snagRisk: 4,
@@ -125,6 +141,10 @@ window.TROUGHLINES_DATA = (() => {
       noaaStationId: "8721649",
       noaaStationName: "Cocoa Beach Ocean",
       buoyRef: "41113 / 41114 Bracket",
+      ndbcBuoyId: "41113",
+      surfExposureFactor: 1.02,
+      surfguruLabel: "Melbourne Beach SurfGuru",
+      surfguruUrl: "https://surfguru.com/melbourne-beach-surf-report-live-surf-cam-conditions-forecast/",
       substrate: "sand_shell_hash",
       substrateLabel: "Wide Low-Tide Sand & Shell Trough",
       snagRisk: 3,
@@ -149,6 +169,10 @@ window.TROUGHLINES_DATA = (() => {
       noaaStationId: "8722004",
       noaaStationName: "Sebastian Inlet / South Brevard Ocean",
       buoyRef: "41114 (Fort Pierce Nearshore)",
+      ndbcBuoyId: "41114",
+      surfExposureFactor: 1.06,
+      surfguruLabel: "Spanish House / Bonsteel SurfGuru",
+      surfguruUrl: "https://surfguru.com/spanish-house-surf-report-live-surf-conditions-forecast/",
       substrate: "sand_shell_hash",
       substrateLabel: "Deep 10–12 ft Shorebreak Trough",
       snagRisk: 3,
@@ -173,6 +197,10 @@ window.TROUGHLINES_DATA = (() => {
       noaaStationId: "8722004",
       noaaStationName: "Sebastian Inlet / South Brevard Ocean",
       buoyRef: "41114 (Fort Pierce Nearshore)",
+      ndbcBuoyId: "41114",
+      surfExposureFactor: 1.06,
+      surfguruLabel: "Spanish House / Ambersands SurfGuru",
+      surfguruUrl: "https://surfguru.com/spanish-house-surf-report-live-surf-conditions-forecast/",
       substrate: "coquina_worm_reef",
       substrateLabel: "Nearshore Coquina & Worm-Rock Reef",
       snagRisk: 8,
@@ -197,6 +225,10 @@ window.TROUGHLINES_DATA = (() => {
       noaaStationId: "8722004",
       noaaStationName: "Sebastian Inlet Bridge",
       buoyRef: "41114 (Fort Pierce Nearshore)",
+      ndbcBuoyId: "41114",
+      surfExposureFactor: 1.16,
+      surfguruLabel: "Sebastian Inlet First Peak SurfGuru",
+      surfguruUrl: "https://surfguru.com/sebastian-inlet-surf-report-live-surf-cam-conditions-forecast/",
       substrate: "jetty_boulders",
       substrateLabel: "Granite Jetty Rocks + Clean North Surf Pocket",
       snagRisk: 9,
@@ -221,6 +253,10 @@ window.TROUGHLINES_DATA = (() => {
       noaaStationId: "8722004",
       noaaStationName: "Sebastian Inlet Bridge",
       buoyRef: "41114 (Fort Pierce Nearshore)",
+      ndbcBuoyId: "41114",
+      surfExposureFactor: 1.05,
+      surfguruLabel: "Sebastian Inlet SurfGuru Cam",
+      surfguruUrl: "https://surfguru.com/sebastian-inlet-surf-report-live-surf-cam-conditions-forecast/",
       substrate: "jetty_boulders",
       substrateLabel: "Broken Rock/Sand Pockets & Bridge Pilings",
       snagRisk: 8,
@@ -245,6 +281,10 @@ window.TROUGHLINES_DATA = (() => {
       noaaStationId: "8721843",
       noaaStationName: "Melbourne Causeway (Indian River)",
       buoyRef: "IRL Sheltered (No Ocean Swell)",
+      ndbcBuoyId: "41113",
+      surfExposureFactor: 0.0,
+      surfguruLabel: "Melbourne Beach Ocean Check (SurfGuru)",
+      surfguruUrl: "https://surfguru.com/melbourne-beach-surf-report-live-surf-cam-conditions-forecast/",
       substrate: "pilings_oyster",
       substrateLabel: "Lagoon Sand/Mud Bottom & Wood Pilings",
       snagRisk: 5,
@@ -269,6 +309,10 @@ window.TROUGHLINES_DATA = (() => {
       noaaStationId: "8722029",
       noaaStationName: "Sebastian / Central IRL",
       buoyRef: "IRL Backwater (Wind-Protected)",
+      ndbcBuoyId: "41114",
+      surfExposureFactor: 0.0,
+      surfguruLabel: "Spanish House Ocean Check (SurfGuru)",
+      surfguruUrl: "https://surfguru.com/spanish-house-surf-report-live-surf-conditions-forecast/",
       substrate: "pilings_oyster",
       substrateLabel: "Mangrove Roots, Oyster Bars & Grass Flats",
       snagRisk: 4,
@@ -293,6 +337,10 @@ window.TROUGHLINES_DATA = (() => {
       noaaStationId: "8722004",
       noaaStationName: "Sebastian Inlet / South IRL Flush",
       buoyRef: "South IRL Tidal Flats",
+      ndbcBuoyId: "41114",
+      surfExposureFactor: 0.0,
+      surfguruLabel: "Sebastian Inlet Ocean Check (SurfGuru)",
+      surfguruUrl: "https://surfguru.com/sebastian-inlet-surf-report-live-surf-cam-conditions-forecast/",
       substrate: "clean_sand_trough",
       substrateLabel: "Clean Sand Drop-Offs & Seagrass Edges",
       snagRisk: 2,
@@ -936,7 +984,7 @@ window.TROUGHLINES_DATA = (() => {
     }
   ];
 
-  // Space Coast Underwater Optics: Float, Bead, FishGum, Fishbites & Lure Color Profiles + Amazon Links
+  // Space Coast Underwater Optics: Float, Bead, FishGum, Fishbites & Lure Color Profiles + Distinct Verified Amazon Links
   const WATER_COLORS = {
     gin_clear: {
       id: "gin_clear",
@@ -945,38 +993,42 @@ window.TROUGHLINES_DATA = (() => {
       waterSwatch: "#0891b2",
       visRange: "5–10+ ft visibility",
       topFloat: {
-        name: "Coral / Natural Sand-Flea Orange",
+        name: "Coral / Sand-Flea Orange",
         hex: "#fb923c",
         hex2: "#fed7aa",
-        shape: "Slim Bullet Float",
-        amazonUrl: "https://www.amazon.com/dp/B0C5Q9ZFSC"
+        shape: "Slim Foam Pompano Float",
+        amazonLabel: "Orange Floats (50pk)",
+        amazonUrl: "https://www.amazon.com/dp/B0C5C4MG11"
       },
       topBead: {
-        name: "6mm Clear / Pearl Glass Bead",
+        name: "6mm Silver-Pearl Rig Bead",
         hex: "#f8fafc",
-        amazonUrl: "https://www.amazon.com/s?k=6mm+clear+pearl+faceted+fishing+beads+pompano"
+        amazonLabel: "6mm Pearl Beads (200pk)",
+        amazonUrl: "https://www.amazon.com/dp/B0CLVDDCFG"
       },
       bottomFloat: {
-        name: "Soft Watermelon Pink",
+        name: "Coral-Red & White Two-Tone",
         hex: "#f472b6",
         hex2: "#fbcfe8",
-        shape: "Slim Bullet Float",
-        amazonUrl: "https://www.amazon.com/dp/B0C5Q9ZFSC"
+        shape: "2/3\" Slim Snell Float",
+        amazonLabel: "Red/White Slim Floats",
+        amazonUrl: "https://www.amazon.com/dp/B0BWF9JR34"
       },
       bottomBead: {
-        name: "6mm Coral / Pink Faceted Bead",
+        name: "6mm Pink Pearl Rig Bead",
         hex: "#fb7185",
-        amazonUrl: "https://www.amazon.com/s?k=6mm+pink+coral+faceted+fishing+beads+pompano"
+        amazonLabel: "6mm Pink Pearl Beads",
+        amazonUrl: "https://www.amazon.com/dp/B0CLVF3V4D"
       },
-      kitAmazonUrl: "https://www.amazon.com/dp/B0DLKMM5P4",
-      kitAmazonLabel: "165pc Bullet/Cigar Float & Bead Kit",
+      jigAmazonLabel: "Pink/White 3/8oz Pompano Jigs",
+      jigAmazonUrl: "https://www.amazon.com/dp/B0D8KSHQ96",
       fishGumMatch: "Fleaclipse, Fleasicle (Orange/White) or Pomp-A-Licious",
       fishGumAmazonUrl: "https://www.amazon.com/dp/B0GRSM7BMN",
       fishbitesMatch: "Flesh/White Crab or Natural Orange Sand Flea",
       fishbitesAmazonUrl: "https://www.amazon.com/dp/B005Z818DU",
-      jigLureMatch: "White/Pink Goofy Jig · Pearl White or Clear-Glitter Paddle Tail",
-      floatShapeTip: "Use slim Bullet or Cigar floats + 15–20 lb clear fluoro so wary pompano don't spook in clear surf.",
-      whyOptics: "Full solar spectrum penetrates clear calm water — loud oversized neon floats can spook line-shy pompano and whiting. Natural coral-orange and FishGum 'Fleaclipse / Fleasicle' mimic real mole-crab egg clutches while pearl beads flash like tumbling coquina shells."
+      jigLureMatch: "Pink/White 3/8oz Banana Jig · Pearl White Paddle Tail",
+      floatShapeTip: "Use slim 2/3\" floats + 15–20 lb clear fluoro so wary pompano don't spook in gin-clear surf.",
+      whyOptics: "Full solar spectrum penetrates clear calm water — oversized neon floats can spook line-shy pompano and whiting. Natural coral-orange and FishGum 'Fleaclipse / Fleasicle' mimic real mole-crab egg clutches while 6mm pearl beads flash like tumbling coquina shells."
     },
     clean_green: {
       id: "clean_green",
@@ -989,34 +1041,38 @@ window.TROUGHLINES_DATA = (() => {
         hex: "#a3e635",
         hex2: "#fde047",
         shape: "Cigar / Cylindrical Float",
+        amazonLabel: "Green/Yellow Cigar Floats",
         amazonUrl: "https://www.amazon.com/dp/B0CWXRPY9N"
       },
       topBead: {
-        name: "6mm Ruby Red Faceted Bead",
+        name: "Ruby Pearl Rigging Bead",
         hex: "#ef4444",
-        amazonUrl: "https://www.amazon.com/s?k=6mm+red+faceted+fishing+beads+pompano+rig"
+        amazonLabel: "Ruby Pearl Beads (200pk)",
+        amazonUrl: "https://www.amazon.com/dp/B0CLVCGYQL"
       },
       bottomFloat: {
-        name: "Fluorescent Hot Pink",
+        name: "Hot Coral-Red / Pink Snell Float",
         hex: "#ec4899",
         hex2: "#f9a8d4",
-        shape: "Cigar / Cylindrical Float",
-        amazonUrl: "https://www.amazon.com/dp/B0C5Q9ZFSC"
+        shape: "Medium Cigar Snell Float",
+        amazonLabel: "Dr.Fish Coral-Red Floats",
+        amazonUrl: "https://www.amazon.com/dp/B07TJGFD7X"
       },
       bottomBead: {
-        name: "6mm Fluorescent Orange Bead",
+        name: "6mm Orange Pearl Rigging Bead",
         hex: "#f97316",
-        amazonUrl: "https://www.amazon.com/s?k=6mm+fluorescent+orange+fishing+beads+pompano"
+        amazonLabel: "6mm Orange Pearl Beads",
+        amazonUrl: "https://www.amazon.com/dp/B0CLVCBWS6"
       },
-      kitAmazonUrl: "https://www.amazon.com/dp/B0965728V8",
-      kitAmazonLabel: "300pc Pompano Floats & Beads Box",
+      jigAmazonLabel: "3/8oz Pink/White Teaser Jigs",
+      jigAmazonUrl: "https://www.amazon.com/dp/B0DM1KXB9Z",
       fishGumMatch: "Pomp Candy (Pink/Yellow) or Fleasicle",
       fishGumAmazonUrl: "https://www.amazon.com/dp/B0GS3RNDNG",
       fishbitesMatch: "Pink Shrimp (top) + Chartreuse Clam (bottom)",
       fishbitesAmazonUrl: "https://www.amazon.com/dp/B07C4J1P7Q",
-      jigLureMatch: "Banana Yellow / Pink 'Goofy' Jig + White Feather Teaser",
-      floatShapeTip: "Stagger colors (Lemon-Lime top, Hot Pink bottom) — let the first two fish tell you today's hot wavelength!",
-      whyOptics: "Green coastal surf peaks in 510–555 nm transmission: Chartreuse/Yellow glows brightest at distance while UV Hot Pink + FishGum 'Pomp Candy' create sharp close-range contrast against green water."
+      jigLureMatch: "Banana Yellow / Pink 'Goofy' Jig + Teaser Hook",
+      floatShapeTip: "Stagger colors (Lemon-Lime top, Hot Coral/Pink bottom) — let the first two fish tell you today's hot wavelength!",
+      whyOptics: "Green coastal surf peaks in 510–555 nm transmission: Green-Yellow glows brightest at distance while Coral/Pink + FishGum 'Pomp Candy' create sharp close-range contrast against emerald water."
     },
     sandy_chalky: {
       id: "sandy_chalky",
@@ -1025,37 +1081,41 @@ window.TROUGHLINES_DATA = (() => {
       waterSwatch: "#5f8d8b",
       visRange: "1–2.5 ft visibility",
       topFloat: {
-        name: "Neon Chartreuse",
+        name: "Neon Chartreuse (Large 1.2\")",
         hex: "#84cc16",
         hex2: "#d9f99d",
-        shape: "Wide Wheel / Round Float",
-        amazonUrl: "https://www.amazon.com/dp/B0C5Q9ZFSC"
+        shape: "High-Buoyancy Pompano Float",
+        amazonLabel: "Dr.Fish Chartreuse Floats",
+        amazonUrl: "https://www.amazon.com/dp/B0B9346H53"
       },
       topBead: {
-        name: "8mm UV Chartreuse / Glow Bead",
+        name: "8mm Chartreuse Rigging Bead",
         hex: "#bef264",
-        amazonUrl: "https://www.amazon.com/dp/B0CCNVX6RQ"
+        amazonLabel: "8mm Chartreuse Beads",
+        amazonUrl: "https://www.amazon.com/dp/B0CLVB3TJP"
       },
       bottomFloat: {
-        name: "Blaze Orange / Chartreuse Two-Tone",
+        name: "Blaze Orange + Yellow/Green Bullet",
         hex: "#f97316",
         hex2: "#a3e635",
-        shape: "Wide Wheel / Spin Float",
-        amazonUrl: "https://www.amazon.com/dp/B0C5Q9ZFSC"
+        shape: "Two-Tone Bullet Float",
+        amazonLabel: "Orange/Chartreuse Bullets",
+        amazonUrl: "https://www.amazon.com/dp/B0CWXSHNJX"
       },
       bottomBead: {
-        name: "8mm Bright Red Faceted Bead",
+        name: "6/8mm High-Flash Reflective Orange Bead",
         hex: "#dc2626",
-        amazonUrl: "https://www.amazon.com/s?k=8mm+red+faceted+fishing+beads+surf+rig"
+        amazonLabel: "360° Flash Orange Beads",
+        amazonUrl: "https://www.amazon.com/dp/B0D7TGPTDH"
       },
-      kitAmazonUrl: "https://www.amazon.com/dp/B0CCNVX6RQ",
-      kitAmazonLabel: "Dovesun Pompano Floats + Glow Beads Kit",
+      jigAmazonLabel: "1/2oz Surf Pompano Teaser Jigs",
+      jigAmazonUrl: "https://www.amazon.com/dp/B0CVVPDZGC",
       fishGumMatch: "Atomic Yabby or Pomp Smash (Chartreuse/Orange)",
       fishGumAmazonUrl: "https://www.amazon.com/dp/B0GS3RNDNG",
-      fishbitesMatch: "Chartreuse Shrimp / Electric Chicken",
+      fishbitesMatch: "Chartreuse Fast-Acting Shrimp",
       fishbitesAmazonUrl: "https://www.amazon.com/dp/B008SQREHA",
       jigLureMatch: "Solid Chartreuse Goofy Jig or Gold Johnson Sprite Spoon",
-      floatShapeTip: "Step up to wider Wheel/Spin floats + 8mm faceted beads to lift bait above tumbling bottom sand and add vibration in the wash.",
+      floatShapeTip: "Step up to larger 1.2\" Chartreuse & Bullet floats + 8mm flash beads to lift bait above tumbling bottom sand.",
       whyOptics: "Suspended white sand and crushed coquina shell scatter short blue wavelengths into a milky haze. High-saturation Neon Chartreuse, Blaze Orange, and FishGum 'Atomic Yabby' punch farthest through chalky surf."
     },
     tannic_tea: {
@@ -1065,38 +1125,42 @@ window.TROUGHLINES_DATA = (() => {
       waterSwatch: "#854d0e",
       visRange: "1.5–3.5 ft amber tint",
       topFloat: {
-        name: "Metallic Gold / Bright Yellow",
+        name: "Yellow/Orange Weighted Clacker Cork",
         hex: "#eab308",
         hex2: "#fef08a",
-        shape: "Cupped Clacker / Cigar",
-        amazonUrl: "https://www.amazon.com/s?k=saltwater+clacker+popping+cork+yellow+brass+beads"
+        shape: "Inshore Brass-Bead Clacker",
+        amazonLabel: "Yellow/Orange Clacker Corks",
+        amazonUrl: "https://www.amazon.com/dp/B0D9MHK4TQ"
       },
       topBead: {
-        name: "8mm Amber-Gold / Brass Clacker Bead",
+        name: "Solid Brass Acoustic Clacker Bead",
         hex: "#f59e0b",
-        amazonUrl: "https://www.amazon.com/s?k=brass+clacker+fishing+beads+8mm+gold"
+        amazonLabel: "Solid Brass Clacker Beads",
+        amazonUrl: "https://www.amazon.com/dp/B0CTSX7B5P"
       },
       bottomFloat: {
-        name: "Hot Chartreuse",
+        name: "Bright Yellow + Orange Cylinder Float",
         hex: "#84cc16",
         hex2: "#fde047",
-        shape: "Cigar Float",
-        amazonUrl: "https://www.amazon.com/dp/B0CWXRPY9N"
+        shape: "Yellow/Orange Cigar Float",
+        amazonLabel: "Yellow/Orange Cigar Floats",
+        amazonUrl: "https://www.amazon.com/dp/B0CWXR5DTN"
       },
       bottomBead: {
-        name: "6mm Flame Orange Bead",
+        name: "6mm Metallic Gold Rigging Bead",
         hex: "#ea580c",
-        amazonUrl: "https://www.amazon.com/s?k=6mm+orange+faceted+fishing+beads"
+        amazonLabel: "6mm Metallic Gold Beads",
+        amazonUrl: "https://www.amazon.com/dp/B0CLVCZR3R"
       },
-      kitAmazonUrl: "https://www.amazon.com/s?k=pompano+floats+and+beads+chartreuse+yellow+kit",
-      kitAmazonLabel: "Yellow/Chartreuse Floats & Clacker Beads",
+      jigAmazonLabel: "Four Horsemen Acoustic Corks",
+      jigAmazonUrl: "https://www.amazon.com/dp/B0BLC83WX8",
       fishGumMatch: "Tequila Sunrise / Atomic Yabby (Yellow-Orange)",
       fishGumAmazonUrl: "https://www.amazon.com/dp/B0GS3RNDNG",
       fishbitesMatch: "Chartreuse Sand Flea or Yellow Crab",
       fishbitesAmazonUrl: "https://www.amazon.com/dp/B008SQREHA",
       jigLureMatch: "Gold Flake Shad or Rootbeer / Chartreuse Tail",
-      floatShapeTip: "Brass + glass beads clicking under a yellow clacker cork draw IRL redfish and trout from 30 feet away in tea-colored water.",
-      whyOptics: "Dissolved mangrove & C-54 canal tannins absorb blue and violet light, shifting ambient underwater light warm amber-red. Gold, Yellow, and Chartreuse reflect the exact warm wavelengths still reaching bottom."
+      floatShapeTip: "Solid brass clacker beads clicking under a yellow popping cork pull IRL redfish and trout from 30 feet away in tea-stained water.",
+      whyOptics: "Dissolved mangrove & C-54 canal tannins absorb blue and violet light, shifting underwater light warm amber-red. Metallic Gold, Yellow, and Orange reflect the exact warm wavelengths still reaching bottom."
     },
     muddy_lowlight: {
       id: "muddy_lowlight",
@@ -1105,38 +1169,42 @@ window.TROUGHLINES_DATA = (() => {
       waterSwatch: "#574c3f",
       visRange: "< 12 in visibility",
       topFloat: {
-        name: "UV Glow-Lumo / Blaze Orange",
+        name: "Winged Spinner / Vibration Float",
         hex: "#fb923c",
         hex2: "#ecfccb",
-        shape: "Lumo Glow / Spin Float",
-        amazonUrl: "https://www.amazon.com/dp/B0CCNVX6RQ"
+        shape: "Hydro-Spin Winged Float",
+        amazonLabel: "Winged Spinner Floats",
+        amazonUrl: "https://www.amazon.com/dp/B0GD17VVLJ"
       },
       topBead: {
-        name: "8mm Luminescent Glow-in-the-Dark Bead",
+        name: "8mm Orange Glow-in-the-Dark Bead (USA)",
         hex: "#d9f99d",
-        amazonUrl: "https://www.amazon.com/s?k=8mm+glow+in+the+dark+fishing+beads+saltwater"
+        amazonLabel: "8mm USA Orange Glow Beads",
+        amazonUrl: "https://www.amazon.com/dp/B0FFXWH4TM"
       },
       bottomFloat: {
-        name: "Fluorescent Magenta / Panhandle Punch",
+        name: "High-Contrast Red + Chartreuse Float",
         hex: "#db2777",
         hex2: "#1e293b",
-        shape: "Round / Spin Float",
-        amazonUrl: "https://www.amazon.com/dp/B0C5Q9ZFSC"
+        shape: "Two-Tone Contrast Snell Float",
+        amazonLabel: "Red+Chartreuse Floats",
+        amazonUrl: "https://www.amazon.com/dp/B0832WRQM6"
       },
       bottomBead: {
-        name: "8mm Ruby Glass Bead (Acoustic Click)",
+        name: "8mm Fire-Polished Red Glass + Brass Ticker",
         hex: "#ef4444",
-        amazonUrl: "https://www.amazon.com/s?k=8mm+faceted+glass+fishing+beads+red"
+        amazonLabel: "8mm Red Glass + Brass Clicker",
+        amazonUrl: "https://www.amazon.com/dp/B0D8JZSZMF"
       },
-      kitAmazonUrl: "https://www.amazon.com/dp/B0CCNVX6RQ",
-      kitAmazonLabel: "Glow Beads + High-Vis Spin Floats Kit",
+      jigAmazonLabel: "8mm Multi-Color Super-Glow Beads",
+      jigAmazonUrl: "https://www.amazon.com/dp/B0GZ3FY52S",
       fishGumMatch: "Panhandle Punch (Magenta/Orange) or Thick Folded Fleasicle",
       fishGumAmazonUrl: "https://www.amazon.com/dp/B0GS3RNDNG",
-      fishbitesMatch: "Double-Pennant Pink/Orange Shrimp (Max Scent)",
+      fishbitesMatch: "Double-Pennant Pink Shrimp (Max Scent)",
       fishbitesAmazonUrl: "https://www.amazon.com/dp/B003OC1CP8",
       jigLureMatch: "Dark Rootbeer / Black-Purple Silhouette or Glow-White",
-      floatShapeTip: "Charge glow beads for 10s with your phone flashlight and fold a plump pillow of real-puree FishGum for maximum scent dispersion.",
-      whyOptics: "When heavy silt or darkness drops sight distance under a foot, fish track real crustacean amino-acid plumes (FishGum + fresh shrimp), lateral-line spin vibration, and glow/dark silhouette contrast."
+      floatShapeTip: "Winged spin floats + 8mm red glass beads clicking against brass tickers add hydro-vibration & sound when visibility drops under 12 inches!",
+      whyOptics: "When heavy silt or darkness drops sight distance under a foot, fish track real crustacean puree plumes (FishGum), winged spinner vibration, acoustic glass-on-brass clicks, and UV glow beads."
     }
   };
 

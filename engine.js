@@ -23,7 +23,7 @@
     return Math.max(lo, Math.min(hi, val));
   }
 
-  // Synodic lunar illumination & solunar boost (0..1 illumination; 0=New, 0.5=Full -> max current)
+  // Synodic lunar illumination + Astronomical Solunar Major (Overhead/Underfoot) & Minor windows
   function getMoonInfo(dateObj) {
     const synodicDays = 29.53058867;
     // Known reference New Moon: Jan 18, 2026 19:52 UTC
@@ -44,7 +44,88 @@
 
     // Tidal spring-tide strength peaks near New (0/1) and Full (0.5)
     const springStrength = Math.abs(Math.cos(2 * Math.PI * phase)); // 0 (quarter) .. 1 (new/full)
-    return { phase, illumPct, phaseName, springStrength };
+
+    // Local lunar transit hour (New Moon transits overhead near solar noon ~12.3h local;
+    // lags ~0.829h/day -> phase * 24h)
+    const localDecimalHr = dateObj.getHours() + dateObj.getMinutes() / 60;
+    const overheadHr = (12.3 + phase * 24) % 24;
+    const underfootHr = (overheadHr + 12) % 24;
+    const moonriseHr = (overheadHr + 18) % 24;
+    const moonsetHr = (overheadHr + 6) % 24;
+
+    const circDistHr = (a, b) => {
+      const d = Math.abs(a - b) % 24;
+      return d > 12 ? 24 - d : d;
+    };
+
+    const distMajor = Math.min(circDistHr(localDecimalHr, overheadHr), circDistHr(localDecimalHr, underfootHr));
+    const distMinor = Math.min(circDistHr(localDecimalHr, moonriseHr), circDistHr(localDecimalHr, moonsetHr));
+
+    let solunarType = null;
+    let solunarBonus = 0;
+    if (distMajor <= 1.05) {
+      solunarType = "Major Solunar";
+      solunarBonus = 8;
+    } else if (distMinor <= 0.75) {
+      solunarType = "Minor Solunar";
+      solunarBonus = 4;
+    }
+
+    return { phase, illumPct, phaseName, springStrength, solunarType, solunarBonus };
+  }
+
+  // SurfGuru-aligned East Central Florida Surf & Wind Cleanliness Classifier
+  // Melbourne Beach barrier island faces ~70° ENE (offshore wind = 195°..300° SSW-W-WNW;
+  // onshore/sideshore chop = 350°..165° N-NNE-NE-ENE-E-SE).
+  function evaluateSurfQuality(snap, spot) {
+    if (spot && spot.waterType === "IRL") {
+      const ws = snap.windMph != null ? snap.windMph : 8;
+      if (ws <= 13) return { label: "Good", tone: "good", score: 82, mult: 1.0 };
+      if (ws <= 19) return { label: "Fair", tone: "fair", score: 66, mult: 0.90 };
+      return { label: "Poor", tone: "slow", score: 42, mult: 0.72 };
+    }
+
+    const wh = snap.waveHeightFt;
+    const wp = snap.wavePeriodS || 9;
+    const ws = snap.windMph != null ? snap.windMph : 10;
+    const wd = snap.windDirDeg != null ? ((snap.windDirDeg % 360) + 360) % 360 : 90;
+
+    if (wh == null) {
+      return { label: "Fair", tone: "fair", score: 60, mult: 0.86 };
+    }
+
+    const isCleanOffshore = wd >= 195 && wd <= 300; // SSW, SW, WSW, W, WNW
+    const isCrossOffshore = (wd > 300 && wd <= 345) || (wd >= 172 && wd < 195); // NW, NNW, S
+    const isOnshoreOrNorthSweep = !isCleanOffshore && !isCrossOffshore; // N, NNE, NE, ENE, E, ESE, SE, SSE
+
+    // Blown-out / heavy cross-current sweep -> SurfGuru "Poor"
+    if (
+      (isOnshoreOrNorthSweep && ws >= 13.5) ||
+      (isCrossOffshore && ws >= 19.5) ||
+      ws >= 23 ||
+      (wh >= 5.2 && !isCleanOffshore)
+    ) {
+      const severity = clamp((ws - 13) * 0.025 + Math.max(0, wh - 3.5) * 0.05, 0, 0.22);
+      return { label: "Poor", tone: "slow", score: 30, mult: +(0.64 - severity).toFixed(2) };
+    }
+
+    // Offshore-groomed long-period groundswell -> SurfGuru "Excellent"
+    if (isCleanOffshore && ws <= 17 && wp >= 10 && wh >= 1.8 && wh <= 5.0) {
+      return { label: "Excellent", tone: "prime", score: 94, mult: 1.04 };
+    }
+
+    // Clean offshore/light wind + organized swell -> SurfGuru "Good"
+    if (
+      (isCleanOffshore && ws <= 19 && wp >= 8) ||
+      (isCrossOffshore && ws <= 13 && wp >= 8.5) ||
+      (ws <= 9.5 && wp >= 8.5 && wh <= 4.7) ||
+      (ws <= 10.5 && wp >= 10.5 && wh <= 4.7)
+    ) {
+      return { label: "Good", tone: "good", score: 80, mult: 0.98 };
+    }
+
+    // Moderate cross-offshore NW breeze (13-19 mph) or 11-13 mph onshore or short 5-7s chop -> SurfGuru "Fair"
+    return { label: "Fair", tone: "fair", score: 58, mult: 0.82 };
   }
 
   // Continuous solar-relative light scorer — fixes SandBar's hardcoded "Midday glare" bug.
@@ -300,43 +381,39 @@
       factors.push({ key: "swell", weight: w.swell, subScore: swellSub, status: swellStatus, title: swellTitle, detail: swellDetail });
     }
 
-    // 5. Wind Speed & Direction (Offshore W cleans Atlantic surf; 6–14 mph powers IRL flats)
+    // 5. Wind Speed, Direction & SurfGuru Cleanliness Quality
     const ws = snap.windMph != null ? snap.windMph : 8;
     const wd = snap.windDirDeg != null ? snap.windDirDeg : 90;
     const wComp = degToCompass(wd);
-    const isOffshoreWest = wd >= 200 && wd <= 325;
-    const isHardNortheastOnshore = (wd >= 0 && wd <= 80) && ws >= 15;
-    let windSub = 74;
+    const surfQual = evaluateSurfQuality(snap, spot);
+    const isOffshoreWest = wd >= 195 && wd <= 305;
+    let windSub = 70;
     let windStatus = "=";
-    let windTitle = `${Math.round(ws)} mph ${wComp} wind`;
+    let windTitle = `${Math.round(ws)} mph ${wComp} wind · Surf Quality: ${surfQual.label}`;
     let windDetail = "";
 
     if (spot.waterType === "SURF" || spot.waterType === "INLET") {
-      if (ws <= 12 && isOffshoreWest) {
-        windSub = 95;
+      if (surfQual.label === "Excellent" || (ws <= 13 && isOffshoreWest)) {
+        windSub = 94;
         windStatus = "+";
-        windDetail = "Offshore west breeze grooms incoming waves, clears water green, and adds 20 yds to your cast.";
-      } else if (ws <= 12) {
-        windSub = 84;
+        windDetail = "Offshore W/SW breeze grooms wave faces, cleans water green, and adds 20 yds to casts.";
+      } else if (surfQual.label === "Good") {
+        windSub = 82;
         windStatus = "+";
-        windDetail = "Light onshore breeze ripples the surface without blowing bow into your surf line.";
-      } else if (isHardNortheastOnshore) {
-        windSub = 34;
-        windStatus = "-";
-        windDetail = "Stiff N/NE onshore blow pushes weeds, cross-current sweep, and dirty water down the beach.";
-      } else if (ws >= 20) {
-        windSub = 28;
-        windStatus = "-";
-        windDetail = "High wind makes bite detection tough on beach spikes — sheltered lagoon creeks fish cleaner.";
-      } else {
-        windSub = 58;
+        windDetail = "Manageable breeze & clean groundswell — lines hold steady in the inside trough.";
+      } else if (surfQual.label === "Fair") {
+        windSub = 56;
         windStatus = "=";
-        windDetail = "Moderate breeze — keep rod tips low or angle spikes to minimize wind belly.";
+        windDetail = "Cross-breeze or moderate chop — angle rod tips low and step up lead weight.";
+      } else {
+        windSub = 24;
+        windStatus = "-";
+        windDetail = `Rough ${Math.round(ws)} mph ${wComp} blow drives heavy side-current, weeds & turbid washout (SurfGuru: Poor).`;
       }
     } else {
-      // Indian River Lagoon wind-driven current sweet spot: 6–14 mph!
+      windTitle = `${Math.round(ws)} mph ${wComp} lagoon breeze`;
       if (ws >= 5 && ws <= 14) {
-        windSub = 92;
+        windSub = 88;
         windStatus = "+";
         windDetail = "Ideal 6–14 mph lagoon breeze pushes baitfish across grass flats and pier pilings.";
       } else if (ws < 5) {
@@ -344,13 +421,13 @@
         windStatus = "=";
         windDetail = "Slick-calm lagoon glass — great for sight-casting tailing reds, use stealthy long casts.";
       } else if (ws <= 20 && spot.id === "honest_johns_irl") {
-        windSub = 82;
+        windSub = 78;
         windStatus = "+";
         windDetail = "Mangrove islands at Mullet Creek block the heavy wind while keeping water moving.";
       } else {
-        windSub = 48;
+        windSub = 44;
         windStatus = "-";
-        windDetail = " gusty lagoon chop — tuck tight against leeward mangrove shorelines.";
+        windDetail = "Gusty lagoon chop — tuck tight against leeward mangrove shorelines.";
       }
     }
     factors.push({ key: "wind", weight: w.wind, subScore: windSub, status: windStatus, title: windTitle, detail: windDetail });
@@ -366,50 +443,82 @@
       detail: lightEval.reason
     });
 
-    // 7. Barometer Trend + Moon Spring Current
+    // 7. Barometer Trend + Moon Spring Current + Astronomical Solunar Period
     const dp = snap.pressureTrend3hHpa || 0;
     const moon = getMoonInfo(snap.time);
-    let baroSub = 70 + Math.round(moon.springStrength * 14);
-    let baroStatus = "=";
-    let baroTitle = `${Math.round(snap.pressureHpa || 1016)} hPa (${dp <= -1.2 ? "Falling" : dp >= 1.2 ? "Rising" : "Steady"}) · ${moon.phaseName}`;
+    let baroSub = 66 + Math.round(moon.springStrength * 12) + moon.solunarBonus;
+    let baroStatus = moon.solunarType ? "+" : "=";
+    let baroTitle = `${Math.round(snap.pressureHpa || 1016)} hPa · ${moon.phaseName}${moon.solunarType ? " · " + moon.solunarType : ""}`;
     let baroDetail = "";
 
     if (dp <= -1.5) {
-      baroSub = clamp(baroSub + 18, 0, 98);
+      baroSub = clamp(baroSub + 14, 0, 96);
       baroStatus = "+";
       baroDetail = `Falling barometer (${dp.toFixed(1)} hPa/3h) ahead of a front triggers aggressive pre-storm feeding.`;
     } else if (dp >= 2.0) {
-      baroSub = clamp(baroSub - 18, 25, 80);
+      baroSub = clamp(baroSub - 16, 25, 80);
       baroStatus = "-";
       baroDetail = `Rapid post-front pressure spike (+${dp.toFixed(1)} hPa/3h) slows shallow strikes.`;
+    } else if (moon.solunarType) {
+      baroStatus = "+";
+      baroDetail = `${moon.solunarType} transit window active right now — stack with moving tide!`;
     } else if (moon.springStrength >= 0.78) {
       baroStatus = "+";
       baroDetail = `${moon.phaseName} (${moon.illumPct}%) builds stronger tidal flush through Sebastian Inlet & surf cuts.`;
     } else {
-      baroDetail = "Steady barometric pressure — fish following normal tide and light schedules.";
+      baroDetail = "Steady barometric pressure — fish following tide, wind cleanliness, and light windows.";
     }
-    factors.push({ key: "baroMoon", weight: w.baroMoon, subScore: baroSub, status: baroStatus, title: baroTitle, detail: baroDetail });
+    factors.push({ key: "baroMoon", weight: w.baroMoon, subScore: clamp(baroSub, 20, 98), status: baroStatus, title: baroTitle, detail: baroDetail });
 
-    // Weighted sum
+    // Weighted sum (calibrated without artificial grade inflation)
     let rawScore = 0;
     for (const f of factors) {
       rawScore += f.weight * f.subScore;
     }
 
-    // Spot habitat affinity adjustment (-20..+15)
+    // Centered Spot Habitat Affinity (-20..+15 centered around +7 so good habitat doesn't inflate 80 -> 99!)
     const affinity = (spot.speciesAffinity && spot.speciesAffinity[species.id]) || 0;
-    rawScore += affinity * 0.75;
+    if (affinity < 0) {
+      rawScore += affinity * 1.15;
+    } else {
+      rawScore += (affinity - 7) * 0.7;
+    }
 
-    // Foul-weather Lagoon Refuge Bonus: when ocean swell >= 4.5 ft, sheltered IRL spots shine!
-    if (spot.waterType === "IRL" && snap.oceanWaveHeightFt != null && snap.oceanWaveHeightFt >= 4.5 && affinity > 0) {
-      rawScore += 6;
+    // Multiplicative SurfGuru Surf-Fishability Coupling on SURF & INLET:
+    // When 17–23 mph N/NNE/ENE winds blow out the beach ("Poor" on SurfGuru), lines wash down
+    // the beach in weeds & silt — ocean bite scores MUST drop to Poor/Fair instead of staying 90+!
+    if (spot.waterType === "SURF" || spot.waterType === "INLET") {
+      let mult = surfQual.mult;
+      // Rough-surf scent/blitz feeders (Redfish, Bluefish, Black Drum) tolerate chop slightly better than Pompano
+      if (surfQual.label === "Poor" && (species.id === "redfish" || species.id === "bluefish" || species.id === "black_drum")) {
+        mult = Math.min(0.76, mult + 0.10);
+      }
+      // Protected Sebastian T-Dock / Bridge back-side retains partial shelter vs open beach
+      if (spot.id === "sebastian_south_jetty" && surfQual.label === "Poor") {
+        mult = Math.min(0.80, mult + 0.12);
+      }
+      // Heavy >4.0ft clean groundswell is awesome for Snook/Redfish/Bluefish, but tough for light Pompano rigs
+      if (surfQual.label === "Excellent" && species.id === "pompano" && (snap.waveHeightFt || 0) >= 4.0) {
+        mult = 0.88;
+      }
+      rawScore *= mult;
+    }
+
+    // Strict Diurnal Sight-Feeder Gate: Pompano, Whiting & Sheepshead shut down after dark!
+    if (!species.nightFriendly && lightEval.label === "Night") {
+      rawScore = Math.min(rawScore * 0.44, 34);
+    }
+
+    // Foul-weather Lagoon Refuge Bonus: when ocean surf is Poor or >= 4.0 ft, sheltered IRL spots shine!
+    if (spot.waterType === "IRL" && affinity > 0 && ((snap.oceanWaveHeightFt || 0) >= 4.0 || ws >= 15)) {
+      rawScore += 5;
       factors.push({
         key: "shelter",
         weight: 0,
-        subScore: 95,
+        subScore: 92,
         status: "+",
-        title: "Sheltered from rough Atlantic surf",
-        detail: `Ocean beaches are ${snap.oceanWaveHeightFt.toFixed(1)} ft — calm lagoon waters save the session.`
+        title: "Sheltered from rough Atlantic surf/wind",
+        detail: "Protected Indian River Lagoon shoreline stays fishable while ocean beaches are blown out."
       });
     }
 
@@ -462,17 +571,19 @@
       };
     }
 
-    const finalScore = clamp(Math.round(rawScore), 5, 99);
-    let ratingLabel = "Slow";
+    // SurfGuru-aligned 4-tier rating labels (Excellent / Good / Fair / Poor)
+    const finalScore = clamp(Math.round(rawScore), 5, 98);
+    let ratingLabel = "Poor";
     let ratingTone = "slow";
-    if (finalScore >= 78) { ratingLabel = "Prime Bite"; ratingTone = "prime"; }
-    else if (finalScore >= 62) { ratingLabel = "Good"; ratingTone = "good"; }
+    if (finalScore >= 80) { ratingLabel = "Excellent"; ratingTone = "prime"; }
+    else if (finalScore >= 65) { ratingLabel = "Good"; ratingTone = "good"; }
     else if (finalScore >= 46) { ratingLabel = "Fair"; ratingTone = "fair"; }
 
     return {
       score: finalScore,
       ratingLabel,
       ratingTone,
+      surfQuality: surfQual,
       factors,
       lightEval,
       moon,
@@ -775,6 +886,8 @@
     const noaaHiloUrl = `https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?begin_date=${beginStr}&end_date=${endStr}&station=${spot.noaaStationId}&product=predictions&datum=MLLW&time_zone=lst_ldt&interval=hilo&units=english&application=troughline_melbeach&format=json`;
     const marineWaveUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${marineLat.toFixed(4)}&longitude=${marineLon.toFixed(4)}&hourly=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_period,swell_wave_direction&models=ncep_gfswave016,ncep_gfswave025,ecmwf_wam025&length_unit=imperial&timezone=America%2FNew_York&forecast_days=7`;
     const marineSstUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${marineLat.toFixed(4)}&longitude=${marineLon.toFixed(4)}&hourly=sea_surface_temperature&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=7`;
+    // Over-water GFS 10m coastal wind matches SurfGuru's exact marine wind field (avoids inland tree-friction damping!)
+    const marineWindUrl = `https://api.open-meteo.com/v1/forecast?latitude=${marineLat.toFixed(4)}&longitude=${marineLon.toFixed(4)}&hourly=wind_speed_10m,wind_direction_10m&models=gfs_seamless&wind_speed_unit=mph&timezone=America%2FNew_York&forecast_days=7`;
     const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${spot.lat.toFixed(4)}&longitude=${spot.lon.toFixed(4)}&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,surface_pressure,cloud_cover,precipitation&daily=sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FNew_York&past_days=2&forecast_days=7`;
     const nwsAlertsUrl = `https://api.weather.gov/alerts/active?point=${spot.lat.toFixed(4)},${spot.lon.toFixed(4)}`;
 
@@ -788,11 +901,12 @@
       });
     };
 
-    const [noaaPredRes, noaaHiloRes, marineWaveRes, marineSstRes, weatherRes, nwsRes] = await Promise.allSettled([
+    const [noaaPredRes, noaaHiloRes, marineWaveRes, marineSstRes, marineWindRes, weatherRes, nwsRes] = await Promise.allSettled([
       fetchWithTimeout(noaaPredUrl),
       fetchWithTimeout(noaaHiloUrl),
       fetchWithTimeout(marineWaveUrl),
       fetchWithTimeout(marineSstUrl),
+      fetchWithTimeout(marineWindUrl),
       fetchWithTimeout(weatherUrl),
       fetchWithTimeout(nwsAlertsUrl)
     ]);
@@ -855,6 +969,7 @@
       liveSources.push("GFS-Wave/ECMWF");
       const mh = marineWaveRes.value.hourly;
       const pick = (arr, i) => (Array.isArray(arr) && arr[i] != null ? arr[i] : null);
+      const pickPos = (arr, i) => (Array.isArray(arr) && arr[i] != null && arr[i] > 0.5 ? arr[i] : null);
 
       mh.time.forEach((iso, idx) => {
         const g16Wh = pick(mh.wave_height_ncep_gfswave016, idx);
@@ -864,12 +979,12 @@
         const vals = [gfsWh, ecWh].filter((v) => v != null);
         const blendedWh = vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
 
-        // Primary groundswell period & direction from NOAA GFS-Wave (matches SurfGuru 9.2s E 86°!)
-        const swellPer = pick(mh.swell_wave_period_ncep_gfswave016, idx)
-          ?? pick(mh.wave_period_ncep_gfswave016, idx)
-          ?? pick(mh.swell_wave_period_ncep_gfswave025, idx)
-          ?? pick(mh.wave_period_ncep_gfswave025, idx)
-          ?? pick(mh.wave_period_ecmwf_wam025, idx);
+        // Primary groundswell period (>0.5s guard prevents 0.0s wind-only slots!)
+        const swellPer = pickPos(mh.swell_wave_period_ncep_gfswave016, idx)
+          ?? pickPos(mh.wave_period_ncep_gfswave016, idx)
+          ?? pickPos(mh.swell_wave_period_ncep_gfswave025, idx)
+          ?? pickPos(mh.wave_period_ncep_gfswave025, idx)
+          ?? pickPos(mh.wave_period_ecmwf_wam025, idx);
 
         const swellDir = pick(mh.swell_wave_direction_ncep_gfswave016, idx)
           ?? pick(mh.wave_direction_ncep_gfswave016, idx)
@@ -880,6 +995,17 @@
           waveHeightFt: blendedWh,
           waveDirDeg: swellDir,
           wavePeriodS: swellPer
+        });
+      });
+    }
+
+    const marineWindByKey = new Map();
+    if (marineWindRes.status === "fulfilled" && marineWindRes.value.hourly && Array.isArray(marineWindRes.value.hourly.time)) {
+      const mw = marineWindRes.value.hourly;
+      mw.time.forEach((iso, idx) => {
+        marineWindByKey.set(iso.slice(0, 13), {
+          windMph: mw.wind_speed_10m ? mw.wind_speed_10m[idx] : null,
+          windDirDeg: mw.wind_direction_10m ? mw.wind_direction_10m[idx] : null
         });
       });
     }
@@ -971,6 +1097,16 @@
         waterTemp = +(rawSst * 0.78 + airNow * 0.22).toFixed(1);
       }
 
+      const mw = marineWindByKey.get(hKey);
+      // SURF & INLET beaches experience unobstructed over-water GFS wind (matches SurfGuru);
+      // sheltered IRL backwaters experience slightly reduced coastal land wind.
+      const effWindMph = (spot.waterType !== "IRL" && mw && mw.windMph != null)
+        ? Math.round(mw.windMph)
+        : (w && w.windMph != null ? Math.round(w.windMph) : fbHr.windMph);
+      const effWindDir = (spot.waterType !== "IRL" && mw && mw.windDirDeg != null)
+        ? mw.windDirDeg
+        : (w && w.windDirDeg != null ? w.windDirDeg : fbHr.windDirDeg);
+
       return {
         time: fbHr.time,
         tideFt,
@@ -981,8 +1117,8 @@
         waveDirDeg: m && m.waveDirDeg != null ? m.waveDirDeg : fbHr.waveDirDeg,
         waterTempF: waterTemp,
         airTempF: w && w.airTempF != null ? Math.round(w.airTempF) : fbHr.airTempF,
-        windMph: w && w.windMph != null ? Math.round(w.windMph) : fbHr.windMph,
-        windDirDeg: w && w.windDirDeg != null ? w.windDirDeg : fbHr.windDirDeg,
+        windMph: effWindMph,
+        windDirDeg: effWindDir,
         pressureHpa: w && w.pressureHpa != null ? +w.pressureHpa.toFixed(1) : fbHr.pressureHpa,
         pressureTrend3hHpa: w ? w.pressureTrend3hHpa : fbHr.pressureTrend3hHpa,
         cloudCoverPct: w && w.cloudCoverPct != null ? w.cloudCoverPct : fbHr.cloudCoverPct,
@@ -1000,6 +1136,38 @@
       hours: mergedHours,
       tideExtremes: liveExtremes || extractTideExtremes(mergedHours.slice(0, 30))
     };
+  }
+
+  // Compute a realistic SurfGuru-consistent daily bite score (6 AM – 7 PM daylight window
+  // blending daytime mean conditions 55% + best 2-hour window 45% so a single midnight or
+  // 1-hour wind lull never stamps a blown-out day as "Good/Excellent").
+  function scoreDaySummary(species, spot, dayHours24, lockerSet) {
+    if (!dayHours24 || dayHours24.length === 0) return { score: 40, surfQualityLabel: "Fair" };
+    const daylight = dayHours24.filter((h) => {
+      const hr = h.time.getHours();
+      return species.nightFriendly ? (hr >= 5 && hr <= 21) : (hr >= 6 && hr <= 19);
+    });
+    const slice = daylight.length >= 2 ? daylight : dayHours24;
+    const scores = slice.map((h) => scoreSpeciesAtSpot(species, spot, h, lockerSet).score);
+    let best2h = scores[0];
+    let sum = 0;
+    for (let i = 0; i < scores.length; i++) {
+      sum += scores[i];
+      if (i + 1 < scores.length) {
+        best2h = Math.max(best2h, (scores[i] + scores[i + 1]) / 2);
+      }
+    }
+    const mean = sum / scores.length;
+    const dayScore = clamp(Math.round(mean * 0.58 + best2h * 0.42), 5, 98);
+
+    // Dominant daylight SurfGuru surf quality
+    const qCounts = { Excellent: 0, Good: 0, Fair: 0, Poor: 0 };
+    slice.forEach((h) => {
+      const q = evaluateSurfQuality(h, spot).label;
+      qCounts[q] = (qCounts[q] || 0) + 1;
+    });
+    const domQual = Object.entries(qCounts).sort((a, b) => b[1] - a[1])[0][0];
+    return { score: dayScore, surfQualityLabel: domQual };
   }
 
   // Find contiguous best 2-hour bite windows in a 24-hour scored array
@@ -1038,7 +1206,9 @@
     formatSurfRange,
     getMoonInfo,
     evaluateLight,
+    evaluateSurfQuality,
     scoreSpeciesAtSpot,
+    scoreDaySummary,
     resolveWaterColor,
     recommendTackle,
     buildFallbackDataset,

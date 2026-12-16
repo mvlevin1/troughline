@@ -30,7 +30,7 @@
     locker: "tl_locker_v1",
     catches: "tl_catches_v1",
     reports: "tl_reports_v1",
-    liveCache: "tl_live_cache_v2"
+    liveCache: "tl_live_cache_v3"
   };
 
   // Default locker owns standard Melbourne Beach surf & light inshore gear
@@ -395,8 +395,8 @@
   }
 
   function scoreColor(score) {
-    if (score >= 78) return "#10b981";
-    if (score >= 62) return "#38bdf8";
+    if (score >= 80) return "#10b981";
+    if (score >= 65) return "#38bdf8";
     if (score >= 46) return "#f59e0b";
     return "#94a3b8";
   }
@@ -544,14 +544,18 @@
     const windows = ENG.findBestWindows(scored24);
     const peakToday = windows[0] || { score: nowEval.score, label: "Right now" };
 
-    // Pivot Banner when Atlantic Surf is rough (>=4.5 ft) -> suggest sheltered IRL spot!
+    // Pivot Banner when Atlantic Surf is blown out (Poor wind/chop or >=4.5 ft) -> suggest sheltered IRL!
     let pivotHtml = "";
-    if (spot.waterType !== "IRL" && snap.oceanWaveHeightFt != null && snap.oceanWaveHeightFt >= 4.5) {
+    if (
+      spot.waterType !== "IRL" &&
+      ((snap.oceanWaveHeightFt != null && snap.oceanWaveHeightFt >= 4.5) ||
+       (nowEval.surfQuality && nowEval.surfQuality.label === "Poor" && (snap.windMph || 0) >= 16))
+    ) {
       pivotHtml = `
         <div class="safety-banner safety-CAUTION" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
           <div>
-            <strong>🌊 Ocean Surf Blowout (${snap.oceanWaveHeightFt.toFixed(1)} ft)</strong>
-            <div>Melbourne Beach surf is rough &amp; silty. Pivot 2–14 min west to sheltered IRL waters!</div>
+            <strong>🌊 Surf Quality: Poor (${snap.windMph} mph ${ENG.degToCompass(snap.windDirDeg)} · ${snap.oceanWaveHeightFt != null ? snap.oceanWaveHeightFt.toFixed(1) + " ft" : "choppy"})</strong>
+            <div>Ocean surf is rough &amp; drifting weeds. Pivot 2–14 min west to sheltered IRL waters!</div>
           </div>
           <button type="button" class="btn btn-accent" id="pivotToIrlBtn" style="white-space:nowrap;">Pivot to IRL</button>
         </div>
@@ -586,20 +590,19 @@
     }
     const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-    const matrixHeader = dayStarts.map((dsItem, idx) =>
-      `<th>${idx === 0 ? "Today" : dayNames[dsItem.date.getDay()]}</th>`
-    ).join("");
+    const matrixHeader = dayStarts.map((dsItem, idx) => {
+      const daySlice = ds.hours.slice(dsItem.startIdx, dsItem.startIdx + 24);
+      const q = ENG.scoreDaySummary(species, spot, daySlice, state.locker).surfQualityLabel;
+      const qColor = q === "Excellent" ? "#059669" : q === "Good" ? "#16a34a" : q === "Fair" ? "#d97706" : "#dc2626";
+      return `<th><div>${idx === 0 ? "Today" : dayNames[dsItem.date.getDay()]}</div><div style="font-size:9.5px;font-weight:800;color:${qColor};">${q}</div></th>`;
+    }).join("");
 
     const matrixRows = DATA.SPECIES.map((sp) => {
       const cells = dayStarts.map((dsItem) => {
         const daySlice = ds.hours.slice(dsItem.startIdx, dsItem.startIdx + 24);
-        let best = 0;
-        daySlice.forEach((h) => {
-          const sc = ENG.scoreSpeciesAtSpot(sp, spot, h, state.locker).score;
-          if (sc > best) best = sc;
-        });
-        const cls = best >= 78 ? "cell-prime" : best >= 62 ? "cell-good" : best >= 46 ? "cell-fair" : "cell-slow";
-        return `<td><span class="cell-pill ${cls}">${best}</span></td>`;
+        const dayVal = ENG.scoreDaySummary(sp, spot, daySlice, state.locker).score;
+        const cls = dayVal >= 80 ? "cell-prime" : dayVal >= 65 ? "cell-good" : dayVal >= 46 ? "cell-fair" : "cell-slow";
+        return `<td><span class="cell-pill ${cls}">${dayVal}</span></td>`;
       }).join("");
       return `<tr><td>${escapeHtml(sp.shortName)}</td>${cells}</tr>`;
     }).join("");
@@ -656,9 +659,9 @@
 
       <section class="telemetry-grid">
         <div class="tile">
-          <div class="tile-label">Wind</div>
+          <div class="tile-label">Wind &amp; Surf Quality</div>
           <div class="tile-val">${snap.windMph} mph ${ENG.degToCompass(snap.windDirDeg)}</div>
-          <div class="tile-sub">${snap.windDirDeg >= 200 && snap.windDirDeg <= 325 ? "Offshore (cleans surf!)" : "Onshore / Cross breeze"}</div>
+          <div class="tile-sub">Surf Quality: <strong>${escapeHtml(nowEval.surfQuality ? nowEval.surfQuality.label : "Good")}</strong> (${snap.windDirDeg >= 195 && snap.windDirDeg <= 305 ? "Offshore" : "Onshore/Cross"})</div>
         </div>
         <div class="tile">
           <div class="tile-label">Swell &amp; Period</div>
@@ -727,8 +730,8 @@
 
       <section class="card">
         <h2 class="section-title">
-          <span>7-Day Peak Bite Grid (${escapeHtml(spot.shortName)})</span>
-          <span>Peak Score / Day</span>
+          <span>7-Day SurfGuru-Aligned Bite Grid (${escapeHtml(spot.shortName)})</span>
+          <span>Daylight Rating</span>
         </h2>
         <div class="matrix-scroll">
           <table class="matrix-table">
@@ -828,7 +831,7 @@
       </div>
 
       ${ranked.map(({ spot, ev }, rankIdx) => {
-        const bgCls = ev.score >= 78 ? "bg-prime" : ev.score >= 62 ? "bg-good" : ev.score >= 46 ? "bg-fair" : "bg-slow";
+        const bgCls = ev.score >= 80 ? "bg-prime" : ev.score >= 65 ? "bg-good" : ev.score >= 46 ? "bg-fair" : "bg-slow";
         const mapsUrl = `https://maps.google.com/?q=${spot.lat},${spot.lon}`;
         return `
           <article class="spot-card ${spot.id === state.spotId ? "selected-spot" : ""}">
@@ -2114,7 +2117,7 @@
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker
-      .register("./sw.js?v=11")
+      .register("./sw.js?v=12")
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

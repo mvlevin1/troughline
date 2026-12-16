@@ -590,7 +590,7 @@
       `<th>${idx === 0 ? "Today" : dayNames[dsItem.date.getDay()]}</th>`
     ).join("");
 
-    const matrixRows = DATA.SPECIES.slice(0, 6).map((sp) => {
+    const matrixRows = DATA.SPECIES.map((sp) => {
       const cells = dayStarts.map((dsItem) => {
         const daySlice = ds.hours.slice(dsItem.startIdx, dsItem.startIdx + 24);
         let best = 0;
@@ -981,6 +981,16 @@
     let bodyHtml = "";
 
     if (state.tackleSubtab === "tonight") {
+      const is2Drop = rec.rig.id === "pompano_2drop";
+      const isCork = rec.rig.id === "irl_popping_cork";
+      const isSlideSingle = rec.rig.id === "fish_finder_surf" || rec.rig.id === "inlet_carolina_flounder" || rec.rig.id === "wire_bluefish_surf";
+
+      const row1Title = is2Drop
+        ? "UPPER DROPPER FLOAT + BEAD"
+        : (isCork
+            ? "CLACKER POPPING CORK + BEAD"
+            : (isSlideSingle ? "SLIDE / SWIVEL BUMPER BEAD + BAIT-LIFT FLOAT" : "OPTIONAL RIG FLOAT + BUMPER BEAD"));
+
       bodyHtml = `
         <section class="rig-hero">
           <div style="font-size:11px;font-weight:800;color:#7dd3fc;letter-spacing:0.06em;">
@@ -995,15 +1005,19 @@
             </div>
           ` : ""}
 
-          <div style="margin-top:11px;font-size:11.5px;color:#93c5fd;font-weight:700;">
+          <div style="margin-top:10px;cursor:pointer;" data-open-rig="${rec.rig.id}" title="Tap for step-by-step tying instructions">
+            ${SVG.renderDiagram(rec.rig.svgType)}
+          </div>
+
+          <div style="margin-top:6px;font-size:11.5px;color:#93c5fd;font-weight:700;">
             TAP ANY CHIP FOR INTERACTIVE DIAGRAM &amp; SPECS:
           </div>
           <div class="interactive-chip-row">
             <button type="button" class="tackle-chip" data-open-rig="${rec.rig.id}">
-              📐 Rig Diagram
+              📐 Tying Steps ›
             </button>
             <button type="button" class="tackle-chip" id="floatColorHeroChip">
-              🎨 Float/Bead Colors ›
+              🎨 Water-Color Match ›
             </button>
             ${rec.hooks.map((h) => `
               <button type="button" class="tackle-chip" data-open-hook="${h.id}">
@@ -1034,7 +1048,7 @@
 
         <section class="card">
           <div class="section-title" style="margin-bottom:7px;">
-            <span>🎨 Float, Bead &amp; Lure Color by Water</span>
+            <span>🎨 ${is2Drop ? "Float, Bead & Scent Color" : "Lure, Float & Bead Color"} by Water</span>
             <span class="badge badge-surf">${escapeHtml(wcInfo.sourceBadge)}</span>
           </div>
 
@@ -1057,7 +1071,7 @@
 
           <div class="color-rig-row" id="openFloatColorModalRow">
             <div>
-              <div style="font-size:11px;font-weight:800;color:var(--muted);">UPPER DROPPER FLOAT + BEAD</div>
+              <div style="font-size:11px;font-weight:800;color:var(--muted);">${row1Title}</div>
               <div style="font-weight:800;font-size:13.5px;">${escapeHtml(wc.topFloat.name)}</div>
               <div style="font-size:12px;color:var(--muted);">+ ${escapeHtml(wc.topBead.name)} · ${escapeHtml(wc.topFloat.shape)}</div>
               <div class="amz-link-row">
@@ -1066,33 +1080,35 @@
               </div>
             </div>
             <div class="swatch-hardware">
-              <span class="bead-dot" style="background:${wc.topBead.hex};" title="Top Bead"></span>
-              <span class="float-pill" style="background:linear-gradient(90deg, ${wc.topFloat.hex} 55%, ${wc.topFloat.hex2} 100%);" title="Top Float"></span>
+              <span class="bead-dot" style="background:${wc.topBead.hex};" title="Bead"></span>
+              <span class="float-pill" style="background:linear-gradient(90deg, ${wc.topFloat.hex} 55%, ${wc.topFloat.hex2} 100%);" title="Float"></span>
               <span class="row-chevron">›</span>
             </div>
           </div>
 
-          <div class="color-rig-row" id="openFloatColorModalRow2">
-            <div>
-              <div style="font-size:11px;font-weight:800;color:var(--muted);">LOWER DROPPER FLOAT + BEAD</div>
-              <div style="font-weight:800;font-size:13.5px;">${escapeHtml(wc.bottomFloat.name)}</div>
-              <div style="font-size:12px;color:var(--muted);">+ ${escapeHtml(wc.bottomBead.name)} · ${escapeHtml(wc.bottomFloat.shape)}</div>
-              <div class="amz-link-row">
-                <a href="${escapeHtml(wc.bottomFloat.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 ${escapeHtml(wc.bottomFloat.amazonLabel)} ↗</a>
-                <a href="${escapeHtml(wc.bottomBead.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 ${escapeHtml(wc.bottomBead.amazonLabel)} ↗</a>
+          ${is2Drop ? `
+            <div class="color-rig-row" id="openFloatColorModalRow2">
+              <div>
+                <div style="font-size:11px;font-weight:800;color:var(--muted);">LOWER DROPPER FLOAT + BEAD</div>
+                <div style="font-weight:800;font-size:13.5px;">${escapeHtml(wc.bottomFloat.name)}</div>
+                <div style="font-size:12px;color:var(--muted);">+ ${escapeHtml(wc.bottomBead.name)} · ${escapeHtml(wc.bottomFloat.shape)}</div>
+                <div class="amz-link-row">
+                  <a href="${escapeHtml(wc.bottomFloat.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 ${escapeHtml(wc.bottomFloat.amazonLabel)} ↗</a>
+                  <a href="${escapeHtml(wc.bottomBead.amazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill stop-prop">🛒 ${escapeHtml(wc.bottomBead.amazonLabel)} ↗</a>
+                </div>
+              </div>
+              <div class="swatch-hardware">
+                <span class="bead-dot" style="background:${wc.bottomBead.hex};" title="Bottom Bead"></span>
+                <span class="float-pill" style="background:linear-gradient(90deg, ${wc.bottomFloat.hex} 55%, ${wc.bottomFloat.hex2} 100%);" title="Bottom Float"></span>
+                <span class="row-chevron">›</span>
               </div>
             </div>
-            <div class="swatch-hardware">
-              <span class="bead-dot" style="background:${wc.bottomBead.hex};" title="Bottom Bead"></span>
-              <span class="float-pill" style="background:linear-gradient(90deg, ${wc.bottomFloat.hex} 55%, ${wc.bottomFloat.hex2} 100%);" title="Bottom Float"></span>
-              <span class="row-chevron">›</span>
-            </div>
-          </div>
+          ` : ""}
 
           <div style="background:#f8fafc;border:1px solid var(--border);border-radius:11px;padding:10px 11px;font-size:12px;margin-top:6px;">
-            <div><strong>🍬 FishGum Match:</strong> ${escapeHtml(wc.fishGumMatch)}</div>
+            <div><strong>🪝 Primary Jig / Lure Color:</strong> ${escapeHtml(wc.jigLureMatch)}</div>
+            <div style="margin-top:4px;"><strong>🍬 FishGum Match:</strong> ${escapeHtml(wc.fishGumMatch)}</div>
             <div style="margin-top:4px;"><strong>🎗️ Fishbites Match:</strong> ${escapeHtml(wc.fishbitesMatch)}</div>
-            <div style="margin-top:4px;"><strong>🪝 Jig / Lure Color:</strong> ${escapeHtml(wc.jigLureMatch)}</div>
             <div class="amz-link-row" style="margin-top:8px;">
               <a href="${escapeHtml(wc.jigAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 ${escapeHtml(wc.jigAmazonLabel)} ↗</a>
               <a href="${escapeHtml(wc.fishGumAmazonUrl)}" target="_blank" rel="noopener noreferrer" class="amz-pill">🛒 FishGum ↗</a>
@@ -1229,7 +1245,7 @@
     });
     ["floatColorHeroChip", "openFloatColorModalRow", "openFloatColorModalRow2"].forEach((id) => {
       const el = document.getElementById(id);
-      if (el) el.onclick = () => openFloatColorModal(wc, wcInfo);
+      if (el) el.onclick = () => openFloatColorModal(wc, wcInfo, rec.rig);
     });
     container.querySelectorAll(".stop-prop").forEach((a) => {
       a.onclick = (ev) => ev.stopPropagation();
@@ -1348,7 +1364,7 @@
     `);
   }
 
-  function openFloatColorModal(wc, wcInfo) {
+  function openFloatColorModal(wc, wcInfo, rig) {
     if (!wc) return;
     openModalHtml(`
       <div class="modal-header">
@@ -1358,7 +1374,7 @@
         </div>
         <button type="button" class="modal-close" aria-label="Close">✕</button>
       </div>
-      ${SVG.renderFloatBeadColorSvg(wc)}
+      ${SVG.renderFloatBeadColorSvg(wc, rig)}
       <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:11px;padding:10px 12px;font-size:12.5px;margin-bottom:10px;">
         <strong>🔬 Why These Colors Win in ${escapeHtml(wc.shortLabel)} Water:</strong><br/>
         ${escapeHtml(wc.whyOptics)}
@@ -2098,7 +2114,7 @@
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker
-      .register("./sw.js?v=10")
+      .register("./sw.js?v=11")
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

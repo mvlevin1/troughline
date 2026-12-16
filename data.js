@@ -69,7 +69,7 @@ window.TROUGHLINES_DATA = (() => {
       parking: "Large free county lots, restrooms & outdoor showers (0.8–1.4 mi S of Ocean Ave)",
       accessNotes: "Defined parallel trough filled with sand fleas and coquina clams; watch for sandbar cuts at low tide.",
       speciesAffinity: {
-        pompano: 11, whiting: 10, snook: 4, redfish: 3,
+        pompano: 11, whiting: 10, snook: 4, redfish: 3, bluefish: 9,
         sheepshead: 1, black_drum: 5, flounder: 1, seatrout: -20
       }
     },
@@ -97,7 +97,7 @@ window.TROUGHLINES_DATA = (() => {
       parking: "Boardwalk metered parking (Indialantic) or free at Canova Beach Park",
       accessNotes: "Rock ledges hold crabs, shrimp, sheepshead, and big cruising snook at dawn/dusk during clean water.",
       speciesAffinity: {
-        pompano: 4, whiting: 5, snook: 11, redfish: 5,
+        pompano: 4, whiting: 5, snook: 11, redfish: 5, bluefish: 8,
         sheepshead: 11, black_drum: 7, flounder: 3, seatrout: -18
       }
     },
@@ -125,7 +125,7 @@ window.TROUGHLINES_DATA = (() => {
       parking: "Free 37-acre county park at 3535 S A1A; restrooms, showers, 2 crossovers",
       accessNotes: "Northern boundary of Archie Carr NWR; unguarded natural beach where walking with a light rod pays off.",
       speciesAffinity: {
-        pompano: 9, whiting: 9, snook: 8, redfish: 5,
+        pompano: 9, whiting: 9, snook: 8, redfish: 5, bluefish: 9,
         sheepshead: 5, black_drum: 5, flounder: 2, seatrout: -20
       }
     },
@@ -153,7 +153,7 @@ window.TROUGHLINES_DATA = (() => {
       parking: "Free county park (~40 spaces), restrooms & dune walkover at 4005 S A1A",
       accessNotes: "Less crowded than town crossovers; strong winter pompano and whiting corridor.",
       speciesAffinity: {
-        pompano: 10, whiting: 9, snook: 7, redfish: 4,
+        pompano: 10, whiting: 9, snook: 7, redfish: 4, bluefish: 10,
         sheepshead: 3, black_drum: 5, flounder: 2, seatrout: -20
       }
     },
@@ -181,7 +181,7 @@ window.TROUGHLINES_DATA = (() => {
       parking: "Free county lot (~25 spaces) & restrooms at 8455 S A1A next to Barrier Island Center",
       accessNotes: "Heart of the south-Brevard pompano & surf-snook run, 3 miles north of Sebastian Inlet.",
       speciesAffinity: {
-        pompano: 12, whiting: 10, snook: 10, redfish: 6,
+        pompano: 12, whiting: 10, snook: 10, redfish: 6, bluefish: 11,
         sheepshead: 4, black_drum: 6, flounder: 3, seatrout: -18
       }
     },
@@ -209,7 +209,7 @@ window.TROUGHLINES_DATA = (() => {
       parking: "Small roadside crossover parking along S A1A north of Sebastian Inlet",
       accessNotes: "Magnet for big surf snook, sheepshead, Spanish mackerel, and reef-edge pompano.",
       speciesAffinity: {
-        pompano: 5, whiting: 5, snook: 12, redfish: 6,
+        pompano: 5, whiting: 5, snook: 12, redfish: 6, bluefish: 10,
         sheepshead: 10, black_drum: 6, flounder: 3, seatrout: -18
       }
     },
@@ -237,7 +237,7 @@ window.TROUGHLINES_DATA = (() => {
       parking: "Sebastian Inlet State Park ($8/vehicle, $4 single occupant; open 24/7)",
       accessNotes: "Incoming tide pushes clean, salty ocean water down from Melbourne Beach — best choice when lagoon runoff is dirty.",
       speciesAffinity: {
-        pompano: 9, whiting: 7, snook: 14, redfish: 13,
+        pompano: 9, whiting: 7, snook: 14, redfish: 13, bluefish: 12,
         sheepshead: 11, black_drum: 12, flounder: 8, seatrout: 2
       }
     },
@@ -265,7 +265,7 @@ window.TROUGHLINES_DATA = (() => {
       parking: "Sebastian Inlet State Park South Entrance (just across A1A inlet bridge)",
       accessNotes: "#1 Space Coast December flounder & sheepshead zone along shoreline from bridge west to T-Dock. Watch south-flowing stained water on outgoing tide.",
       speciesAffinity: {
-        pompano: 8, whiting: 6, snook: 11, redfish: 10,
+        pompano: 8, whiting: 6, snook: 11, redfish: 10, bluefish: 9,
         sheepshead: 13, black_drum: 12, flounder: 15, seatrout: 4
       }
     },
@@ -293,7 +293,7 @@ window.TROUGHLINES_DATA = (() => {
       parking: "Free parking at west end of Ocean Ave (Ryckman Park)",
       accessNotes: "2 minutes from home! Sheltered from big E/NE ocean swell; holds trout, catch-&-release reds, black drum, and sheepshead.",
       speciesAffinity: {
-        pompano: 1, whiting: -8, snook: 6, redfish: 9,
+        pompano: 1, whiting: -8, snook: 6, redfish: 9, bluefish: 2,
         sheepshead: 10, black_drum: 11, flounder: 6, seatrout: 12
       }
     },
@@ -321,7 +321,7 @@ window.TROUGHLINES_DATA = (() => {
       parking: "750 Old Florida Trail, Melbourne Beach (historic fish camp launch, rentals & shoreline/kayak access)",
       accessNotes: "#1 foul-weather refuge when 5–8 ft surf blows out the Atlantic beach. Loaded with winter reds, trout, and laid-up snook.",
       speciesAffinity: {
-        pompano: -5, whiting: -15, snook: 10, redfish: 14,
+        pompano: -5, whiting: -15, snook: 10, redfish: 14, bluefish: -12,
         sheepshead: 6, black_drum: 8, flounder: 5, seatrout: 14
       }
     },
@@ -349,7 +349,7 @@ window.TROUGHLINES_DATA = (() => {
       parking: "Long Point County Park (700 Long Point Rd, Melbourne Beach; day-use fee, piers, shoreline & kayak launch)",
       accessNotes: "Gets clean Atlantic ocean flush from Sebastian Inlet just 2 miles south without the ocean surf chop.",
       speciesAffinity: {
-        pompano: 8, whiting: -5, snook: 9, redfish: 12,
+        pompano: 8, whiting: -5, snook: 9, redfish: 12, bluefish: 5,
         sheepshead: 5, black_drum: 7, flounder: 10, seatrout: 14
       }
     }
@@ -442,8 +442,8 @@ window.TROUGHLINES_DATA = (() => {
     },
     {
       id: "redfish",
-      name: "Red Drum (Redfish)",
-      shortName: "Red Drum",
+      name: "Redfish (Red Drum)",
+      shortName: "Redfish",
       tempIdealMin: 64,
       tempIdealMax: 80,
       tempHardMin: 50,
@@ -459,13 +459,41 @@ window.TROUGHLINES_DATA = (() => {
       fwc2026: {
         status: "CATCH_RELEASE",
         badge: "IRL REGION: CATCH & RELEASE ONLY",
-        detail: "Indian River Lagoon management region (New Smyrna to Palm Beach): ZERO harvest — 100% Catch & Release."
+        detail: "Redfish = Red Drum (exact same species!). Indian River Lagoon region (New Smyrna to Palm Beach): 100% Catch & Release."
       },
       primaryRigId: "fish_finder_surf",
       snagSafeRigId: "weedless_swimbait",
       irlRigId: "irl_popping_cork",
       topBaits: ["finger_mullet", "cut_ladyfish_mullet", "doa_paddle_tail", "peeled_shrimp"],
       recommendedHookIds: ["inline_circle_4_0", "jighead_1_4", "circle_1_0"]
+    },
+    {
+      id: "bluefish",
+      name: "Bluefish",
+      shortName: "Bluefish",
+      tempIdealMin: 62,
+      tempIdealMax: 74,
+      tempHardMin: 52,
+      tempHardMax: 84,
+      // Peak winter-spring Melbourne Beach surf & inlet blitzes (Nov–Apr)
+      seasonMonths: [92, 94, 95, 86, 62, 42, 36, 38, 52, 74, 88, 92],
+      preferredTides: { Incoming: 94, High: 88, Outgoing: 86, Low: 62 },
+      nightFriendly: true,
+      glareSensitive: false,
+      preferredSwellMin: 1.0,
+      preferredSwellMax: 4.2,
+      dirtyWaterPenalty: 8, // Aggressive surf feeder even in choppy whitewater!
+      bottomRigDependent: false,
+      fwc2026: {
+        status: "OPEN",
+        badge: "HARVEST OPEN · 12\" MIN FORK · 3/DAY",
+        detail: "12\" minimum fork length · 3 fish per person/day on FL Atlantic coast · Bleed & ice immediately for table fare."
+      },
+      primaryRigId: "wire_bluefish_surf",
+      snagSafeRigId: "silver_spoon_gotcha",
+      irlRigId: "silver_spoon_gotcha",
+      topBaits: ["cut_ladyfish_mullet", "silver_spoon", "finger_mullet"],
+      recommendedHookIds: ["long_shank_3_0", "inline_circle_4_0"]
     },
     {
       id: "sheepshead",
@@ -644,6 +672,17 @@ window.TROUGHLINES_DATA = (() => {
       hookupTip: "Tex-skin the very tip of the hook point into the plastic back groove so floating sargassum weed slides right off.",
       avoidMistake: "Using 1/2 oz heads on 2-ft IRL flats — too heavy plows up slimy bottom muck.",
       svgType: "hook_weedless"
+    },
+    long_shank_3_0: {
+      id: "long_shank_3_0",
+      name: "3/0 Long-Shank O'Shaughnessy + Wire Bite Trace",
+      sizeLabel: "3/0 Long-Shank + Wire",
+      wire: "2X Stainless / Tinned Long-Shank (Mustad 34007 / Eagle Claw) + 30 lb Coated Wire",
+      gapMm: 15.5,
+      whyUse: "Bluefish have razor-sharp interlocking teeth that snip 20–30 lb fluorocarbon pompano rigs instantly. Long shank + 6\" wire keeps teeth away from your line and fingers.",
+      hookupTip: "Keep steady rod tension — jumping surf bluefish throw slack-line hooks easily! Use long-nose pliers at the beach.",
+      avoidMistake: "Never lip-grip a bluefish with your thumb!",
+      svgType: "hook_long_shank_3_0"
     }
   };
 
@@ -756,7 +795,20 @@ window.TROUGHLINES_DATA = (() => {
         "Leave 70% of the hook bend completely exposed so the circle hook rolls into the jaw hinge."
       ],
       proTip: "Ladyfish is oily and bloody — the #1 scent beacon when NE winds turn south-Brevard surf cloudy.",
-      svgType: "bait_shrimp_fishbites"
+      svgType: "bait_cut_mullet"
+    },
+    silver_spoon: {
+      id: "silver_spoon",
+      name: "Silver / Gold Casting Spoon or Gotcha Plug",
+      tag: "#1 Surf & Jetty Blitz Lure (Bluefish & Mackerel)",
+      whereToGet: "1 oz Acme Kastmaster, Sea Striker Surf Spoon, Johnson Silver Minnow, or 7/8 oz Gotcha Plug.",
+      riggingSteps: [
+        "Tie 24\" of 30–40 lb fluorocarbon to mainline, then add a short 5\" trace of #3 single-strand dark wire (or 50–60 lb mono) via small black barrel swivel.",
+        "Avoid bright brass/silver swivels ahead of the lure — toothy bluefish & mackerel strike shiny swivels and cut your mainline!",
+        "Swap treble hooks for a single 2/0–3/0 inline hook for safer surf unhooking and fewer coquina rock snags."
+      ],
+      proTip: "Retrieve fast in the top half of the water column when birds and bait showers erupt off Spessard Holland or Sebastian North Jetty.",
+      svgType: "bait_silver_spoon"
     }
   };
 
@@ -882,7 +934,37 @@ window.TROUGHLINES_DATA = (() => {
         "Attach a 3/8–1/2 oz white bucktail jig via Non-Slip Loop Knot and tip with a thin belly strip of mullet or peeled shrimp.",
         "Hop slowly down-current along broken rock-sand transitions."
       ],
-      svgType: "rig_goofy_jig"
+      svgType: "rig_bucktail_flounder"
+    },
+    wire_bluefish_surf: {
+      id: "wire_bluefish_surf",
+      name: "Tooth-Proof Wire-Trace Bluefish Float Rig",
+      bestFor: "Melbourne Beach, Spessard, Ponce & Bonsteel Surf Troughs",
+      snagRating: "Cork Float Suspends Cut Mullet Above Bottom Crabs & Shell",
+      leaderSpec: "30–40 lb Nylon-Coated Wire (18\") · High-Vis Cigar/Oval Float + Bead · 3/0 Long-Shank Hook",
+      knotIds: ["improved_clinch", "uni_to_uni"],
+      lockerReqIds: ["rod_surf_9_10", "weight_pyramid"],
+      tieSteps: [
+        "Thread a fish-finder sinker slide + bead onto mainline above a black #5 barrel swivel (never bright silver swivels!).",
+        "Attach 18\" of 30–40 lb nylon-coated wire (figure-8 knot or crimp sleeve) with a fluorescent cork float pegged 2\" ahead of a 3/0 long-shank hook.",
+        "Float lifts bloody cut mullet right into the mid-trough strike zone where cruising bluefish hunt."
+      ],
+      svgType: "rig_wire_bluefish"
+    },
+    silver_spoon_gotcha: {
+      id: "silver_spoon_gotcha",
+      name: "High-Speed Surf Spoon / Gotcha Blitz Rig",
+      bestFor: "Coquina reefs, Sebastian North Jetty & Long Point Channel Blitzes",
+      snagRating: "Snag-Safe Mid-Column Retrieve — Rides Well Above Bottom Rocks",
+      leaderSpec: "30 lb Fluoro + 5\" Dark Wire / 60 lb Mono Bite Guard · 3/4–1 oz Silver/Gold Spoon",
+      knotIds: ["uni_to_uni", "non_slip_loop"],
+      lockerReqIds: ["rod_light_7_8"],
+      tieSteps: [
+        "Join braid to 24\" of 30 lb fluorocarbon via Double Uni knot.",
+        "Add a 5\" dark #3 wire trace (via tiny black #7 swivel or Albright knot — shiny swivels draw bite-offs!).",
+        "Clip or Haywire-twist a 3/4–1 oz silver/gold casting spoon or Gotcha plug with a single inline hook."
+      ],
+      svgType: "rig_casting_spoon"
     }
   };
 

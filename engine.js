@@ -566,6 +566,9 @@
     if (rigId === "snag_safe_goofy" || rigId === "jighead_bucktail_flounder") {
       weightLabel = (snap.windMph || 8) >= 14 ? "1/2 oz Goofy / Bucktail Jig" : "3/8 oz Goofy Jig";
       weightNote = "Single upward hook hops cleanly over coquina rock ledges without bottom lead.";
+    } else if (rigId === "silver_spoon_gotcha") {
+      weightLabel = (snap.windMph || 8) >= 14 ? "1 oz Silver Casting Spoon" : "3/4 oz Silver/Gold Spoon";
+      weightNote = "Aerodynamic metal spoon casts 70+ yards into headwinds and swims mid-column over rocks.";
     } else if (rigId === "irl_popping_cork") {
       weightLabel = "Cupped Cork + Split-Shot / 1/8 oz Jig";
       weightNote = "Suspends shrimp or paddle tail 6\" above seagrass and oyster clumps.";
@@ -599,9 +602,11 @@
       }
     }
 
-    // Abrasion-aware leader pound test
+    // Abrasion- & Tooth-aware leader pound test
     let leaderLabel = "20 lb Fluoro";
-    if (species.id === "snook" || (species.id === "redfish" && spot.snagRisk >= 6)) {
+    if (species.id === "bluefish") {
+      leaderLabel = rigId === "silver_spoon_gotcha" ? "30 lb Fluoro + 5\" Dark Wire" : "30–40 lb Coated Wire Trace";
+    } else if (species.id === "snook" || (species.id === "redfish" && spot.snagRisk >= 6)) {
       leaderLabel = spot.snagRisk >= 7 ? "50–60 lb Fluoro (Rock Guard)" : "40 lb Fluoro";
     } else if (spot.snagRisk >= 7) {
       leaderLabel = "30–40 lb Fluoro (Coquina Guard)";
